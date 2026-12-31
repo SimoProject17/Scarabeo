@@ -446,6 +446,13 @@
         <input type="checkbox" id="strictDict" checked>
         <span>Verifica dizionario italiano</span>
       </label>
+      <div class="meta-row" style="flex-direction:column; gap:4px; align-items:flex-start;">
+        <span id="dictStatus" style="font-size:0.78rem; color:#f1c40f;">Dizionario base: caricamento...</span>
+        <label style="font-size:0.78rem; cursor:pointer; text-decoration:underline; color:var(--accent);">
+          Carica dizionario (.txt)
+          <input type="file" id="dictFileInput" accept=".txt" style="display:none;">
+        </label>
+      </div>
     </div>
 
     <div class="card">
@@ -707,7 +714,8 @@ const IT_WORDS = new Set([
   "VELOCE","VENA","VENDITA","VENERDÌ","VENTO","VENTRE","VERDE","VERO","VERSO","VESTE","VETRO","VIAGGIO",
   "VIALE","VICINO","VIDEO","VIGNA","VILLA","VINCERE","VINO","VIOLA","VISO","VISTA","VITA","VITTORIA",
   "VIVO","VOCE","VOGLIA","VOLARE","VOLO","VOLPE","VOLTA","VOLTO","VOTO","VUOTO",
-  "ZAINO","ZAMPA","ZANNA","ZANZARA","ZEBRA","ZERO","ZIA","ZIO","ZITTO","ZONA","ZOO","ZUCCA","ZUCCHERO","ZUPPA"
+  "ZAINO","ZAMPA","ZANNA","ZANZARA","ZEBRA","ZERO","ZIA","ZIO","ZITTO","ZONA","ZOO","ZUCCA","ZUCCHERO","ZUPPA",
+  "ACQUA", "ACQUE", "ALCUNE", "ALCUNI", "ALTA", "ALTE", "ALTI", "ALTO", "AMARA", "AMARE", "AMARI", "AMARO", "AMICA", "AMICHE", "AMICI", "AMICO", "ANDAI", "ANDARONO", "ANDASTE", "ANDATE", "ANDATO", "ANDAVA", "ANDAVANO", "ANDIAMO", "ANNI", "ANNO", "AVEVAMO", "AVEVANO", "AVEVATE", "AVREBBE", "AVREBBERO", "AVREI", "AVREMMO", "AVUTO", "BAMBINI", "BAMBINO", "BASSA", "BASSE", "BASSI", "BASSO", "BELLA", "BELLE", "BELLI", "BELLO", "BOSCHI", "BOSCO", "BRUTTA", "BRUTTE", "BRUTTI", "BRUTTO", "BURRO", "CADDE", "CADDERO", "CADDI", "CADUTO", "CAFFE", "CALDA", "CALDE", "CALDI", "CALDO", "CAPI", "CAPII", "CAPIRE", "CAPITO", "CAPIVA", "CARNE", "CARNI", "CASA", "CASE", "CHE", "CHI", "CHIARA", "CHIARE", "CHIARI", "CHIARO", "CHIESE", "CHIESERO", "CHIESI", "CHIESTO", "CHIUSI", "CHIUSURA", "CITTA", "COME", "CORSE", "CORSERO", "CORSI", "CORSO", "CREDE", "CREDETTI", "CREDEVA", "CREDUTO", "CUI", "CUORE", "CUORI", "DARE", "DATO", "DAVA", "DAVANO", "DEBOLE", "DEBOLI", "DENSA", "DENSE", "DENSI", "DENSO", "DIEDE", "DIEDERO", "DIEDI", "DIFFICILE", "DIFFICILI", "DISSE", "DISSERO", "DISSI", "DOLCE", "DOLCI", "DONNA", "DONNE", "DOVE", "DOVETTE", "DOVETTERO", "DOVEVA", "DOVUTO", "E", "ERA", "ERANO", "ERI", "ERO", "ESSERE", "FACEVA", "FACEVANO", "FACILE", "FACILI", "FALSA", "FALSE", "FALSI", "FALSO", "FAMIGLIA", "FAMIGLIE", "FATTA", "FATTE", "FATTI", "FECE", "FECERO", "FECI", "FELICE", "FELICI", "FIGLI", "FIGLIA", "FIGLIE", "FIGLIO", "FINESTRA", "FINESTRE", "FINI", "FINII", "FINIRE", "FINITO", "FIUME", "FIUMI", "FOGLI", "FOGLIO", "FORTE", "FORTI", "FOSSE", "FOSSERO", "FOSSI", "FRATELLI", "FRATELLO", "FREDDA", "FREDDE", "FREDDI", "FREDDO", "FRUTTA", "FRUTTE", "FU", "FUOCHI", "FUOCO", "FURONO", "GIA", "GIOCHI", "GIOCO", "GIORNI", "GIORNO", "GIOVANE", "GIOVANI", "GIÀ", "GRANDE", "GRANDI", "GUIDA", "GUIDARE", "GUIDATO", "LATTE", "LEGGERE", "LENTA", "LENTE", "LENTI", "LENTO", "LESSE", "LESSERO", "LESSI", "LETTERA", "LETTERE", "LETTI", "LETTO", "LIBERA", "LIBERE", "LIBERI", "LIBERO", "LIBRI", "LIBRO", "LUNA", "LUNE", "MA", "MADRE", "MADRI", "MANI", "MANO", "MARE", "MARI", "MENO", "MESE", "MESI", "MESSA", "MESSE", "MESSI", "MESSO", "MISE", "MISERO", "MISI", "MOLTO", "MONTE", "MONTI", "MORI", "MORTA", "MORTE", "MORTI", "MORTO", "NACQUE", "NACQUERO", "NACQUI", "NATA", "NATE", "NATI", "NATO", "NAZIONE", "NAZIONI", "NEMICA", "NEMICHE", "NEMICI", "NEMICO", "NESSUN", "NESSUNA", "NESSUNO", "NO", "NON", "NOTTE", "NOTTI", "NUMERI", "NUMERO", "NUOVA", "NUOVE", "NUOVI", "NUOVO", "O", "OCCHI", "OCCHIO", "OGNI", "ORA", "ORE", "PADRE", "PADRI", "PAESE", "PAESI", "PANE", "PANI", "PARLA", "PARLARE", "PARLATO", "PARLAVA", "PAROLA", "PAROLE", "PARSITA", "PARTITA", "PARTITE", "PASSA", "PASSARE", "PASSATO", "PASSAVA", "PASTA", "PASTE", "PENSA", "PENSARE", "PENSATO", "PENSAVA", "PEPE", "PERCHE", "PERDE", "PERSE", "PERSERO", "PERSI", "PESCE", "PESCI", "PIACIUTO", "PIACQUE", "PIAZZA", "PIAZZE", "PICCOLA", "PICCOLE", "PICCOLI", "PICCOLO", "PIEDE", "PIEDI", "PIENA", "PIENE", "PIENI", "PIENO", "PIU", "PIZZA", "PIZZE", "PIÙ", "POCO", "PORTA", "PORTARE", "PORTATO", "PORTAVA", "PORTE", "POTEVA", "POTEVANO", "POTREBBE", "POTUTO", "POVERA", "POVERE", "POVERI", "POVERO", "PRESE", "PRESERO", "PRESI", "PRESTO", "PRONTA", "PRONTI", "PRONTO", "PROVA", "PROVARE", "PROVATO", "PROVAVA", "QUANDO", "QUANTO", "RAGAZZA", "RAGAZZE", "RAGAZZI", "RESE", "RESERO", "RESI", "RESO", "RICCA", "RICCHE", "RICCHI", "RICCO", "RIMA", "RIMASE", "RIMASERO", "RIMASI", "RIMASTO", "RIPOSE", "RISO", "RISPOSE", "RISPOSERO", "RISPOSI", "RISPOSTO", "RITENNE", "ROTTA", "ROTTE", "ROTTI", "ROTTO", "RUPPE", "RUPPERO", "RUPPI", "SALE", "SAPEVA", "SAPEVANO", "SAPUTO", "SCONFITTA", "SCONFITTE", "SCRISSE", "SCRISSERO", "SCRISSI", "SCRITTO", "SCURA", "SCURE", "SCURI", "SCURO", "SE", "SEDE", "SEDERE", "SEDIA", "SEDIE", "SEDUTO", "SENTI", "SENTII", "SENTIRE", "SENTITO", "SEPPE", "SEPPERO", "SEPPI", "SETTIMANA", "SETTIMANE", "SI", "SOLE", "SOLI", "SORELLA", "SORELLE", "SPARI", "SPARITO", "SPARÌ", "SPESE", "SPESERO", "SPESI", "SPESO", "SQUADRA", "SQUADRE", "STANCA", "STANCHE", "STANCHI", "STANCO", "STATA", "STATE", "STATI", "STATO", "STAVA", "STAVANO", "STELLA", "STELLE", "STETTE", "STETTERO", "STETTI", "STRADA", "STRADE", "TANTO", "TAVOLA", "TAVOLE", "TENNE", "TENNERO", "TENNI", "TENUTO", "TERRA", "TERRE", "TESTA", "TESTE", "TORNA", "TORNARE", "TORNATO", "TORNAVA", "TORTA", "TORTE", "TRASSE", "TRASSERO", "TRASSI", "TRATTO", "TRISTE", "TRISTI", "TROPPO", "TROVA", "TROVARE", "TROVATO", "TROVAVA", "TUTTE", "TUTTI", "UCCISE", "UCCISERO", "UCCISI", "UCCISO", "UDITO", "UDÌ", "UOMINI", "UOMO", "USCI", "USCITA", "USCITE", "USCITI", "USCITO", "USCÌ", "VALSE", "VALSERO", "VALSI", "VALSO", "VECCHI", "VECCHIA", "VECCHIE", "VECCHIO", "VEDEVA", "VEDEVANO", "VEDUTO", "VELOCE", "VELOCI", "VENIVA", "VENNE", "VENNERO", "VENNI", "VENTI", "VENTO", "VENUTO", "VERA", "VERDURA", "VERDURE", "VERE", "VERI", "VERO", "VIDE", "VIDERO", "VIDI", "VINI", "VINO", "VISTA", "VISTE", "VISTI", "VISTO", "VITTORIA", "VITTORIE", "VOCE", "VOCI", "VOLEVA", "VOLEVANO", "VOLUTO", "VORREBBE", "VORREI", "VORREMMO", "VUOTA", "VUOTE", "VUOTI", "VUOTO"
 ]);
 
 // ==================== STATO DI GIOCO ====================
@@ -1101,7 +1109,8 @@ function evaluateMove(placed, board, checkDict) {
 
   if (checkDict) {
     for (const w of words) {
-      if (!IT_WORDS.has(w.word)) {
+      const normWord = w.word.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      if (!IT_WORDS.has(w.word) && !IT_WORDS.has(normWord)) {
         return { valid: false, error: `La parola "${w.word}" non è nel dizionario integrato (puoi disattivare la verifica a destra).` };
       }
     }
@@ -1230,7 +1239,8 @@ function aiPlay() {
   };
 
   let bestMove = null;
-  const wordList = Array.from(IT_WORDS).filter(w => w.length >= 2 && w.length <= 7);
+  // Per prestazioni, l'AI usa sempre il pool veloce AI_WORD_LIST (max 4000 parole)
+  const wordList = AI_WORD_LIST;
 
   const tryPlaceWord = (word, startR, startC, dr, dc) => {
     const placed = [];
@@ -1530,6 +1540,56 @@ document.getElementById("btnJoinRoom").onclick = () => {
     statusEl.textContent = "Impossibile connettersi: " + err.type;
   });
 };
+
+// Pool veloce per l'AI (mantiene l'AI rapida anche con dizionari da 300.000+ parole)
+const AI_WORD_LIST = Array.from(IT_WORDS).filter(w => w.length >= 2 && w.length <= 7);
+
+function normalizeDictWord(w) {
+  return w.trim().toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+function updateDictStatus(label) {
+  const el = document.getElementById("dictStatus");
+  if (el) el.textContent = label;
+}
+
+function ingestDictionaryText(text, sourceLabel) {
+  const lines = text.split(/\r?\n/);
+  let added = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const clean = normalizeDictWord(lines[i]);
+    if (clean.length >= 2 && /^[A-Z]+$/.test(clean)) {
+      if (!IT_WORDS.has(clean)) {
+        IT_WORDS.add(clean);
+        added++;
+      }
+    }
+  }
+  updateDictStatus(`${sourceLabel}: ${IT_WORDS.size.toLocaleString("it-IT")} parole`);
+}
+
+// Caricamento automatico di ./dizionario_it.txt se presente nel repository GitHub Pages
+fetch("./dizionario_it.txt")
+  .then(res => {
+    if (!res.ok) throw new Error("Non trovato");
+    return res.text();
+  })
+  .then(text => ingestDictionaryText(text, "Dizionario completo"))
+  .catch(() => {
+    updateDictStatus(`Dizionario integrato: ${IT_WORDS.size.toLocaleString("it-IT")} parole`);
+  });
+
+// Caricamento manuale di un file .txt dal dispositivo dell'utente
+document.getElementById("dictFileInput").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    ingestDictionaryText(String(ev.target.result || ""), file.name);
+    setStatus(`Dizionario caricato! Ora sono attive ${IT_WORDS.size.toLocaleString("it-IT")} parole.`);
+  };
+  reader.readAsText(file, "UTF-8");
+});
 
 // Avvio iniziale silenzioso per mostrare il tabellone sotto la modale
 initGame("ai_easy");
