@@ -4,6 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>Scarabeo - Gioco da Tavolo</title>
+<meta name="theme-color" content="#4a2e1b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Scarabeo">
+<link rel="manifest" href="data:application/manifest+json,{"name":"Scarabeo - Gioco da Tavolo","short_name":"Scarabeo","start_url":"./","scope":"./","display":"standalone","background_color":"%234a2e1b","theme_color":"%234a2e1b","lang":"it","icons":[{"src":"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='36' fill='%234a2e1b'/%3E%3Ccircle cx='96' cy='96' r='64' fill='%23e5b84b'/%3E%3Ctext x='96' y='124' font-size='88' text-anchor='middle'%3E%F0%9F%90%9E%3C/text%3E%3C/svg%3E","sizes":"192x192","type":"image/svg+xml","purpose":"any"}]}">
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
   :root {
@@ -91,6 +97,29 @@
   .btn-danger { background: #a93226; color: #fff; }
   .btn-success { background: #27ae60; color: #fff; }
   .btn-audio-on { background: rgba(39, 174, 96, 0.35); color: #dff9ea; border: 1px solid #27ae60; }
+  .btn-install {
+    background: linear-gradient(135deg, #2ecc71, #27ae60);
+    color: #0b2414;
+    border: 1px solid #a9dfbf;
+    box-shadow: 0 0 14px rgba(46, 204, 113, 0.45);
+  }
+  .btn-install:hover:not(:disabled) { filter: brightness(1.08); }
+  .install-banner {
+    width: 100%;
+    max-width: 1100px;
+    display: none;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 14px;
+    margin-bottom: 10px;
+    border-radius: 10px;
+    background: rgba(39, 174, 96, 0.22);
+    border: 1px solid #2ecc71;
+    font-size: 0.88rem;
+    flex-wrap: wrap;
+  }
+  .install-banner.show { display: flex; }
 
   .game-container {
     width: 100%;
@@ -388,9 +417,18 @@
     <button class="btn-secondary" id="btnSfx" title="Attiva/Disattiva effetti sonori">🔔 Suoni: On</button>
     <button class="btn-secondary" id="btnNewGame">Nuova Partita</button>
     <button class="btn-secondary" id="btnOnline">Online P2P</button>
+    <button class="btn-install" id="btnInstall" title="Installa Scarabeo sulla schermata Home">📲 Installa App</button>
     <button class="btn-secondary" id="btnRules">Regole</button>
   </div>
 </header>
+
+<div class="install-banner show" id="installBanner">
+  <span>📲 <strong>Scarabeo</strong> è installabile come app sul tuo smartphone.</span>
+  <div style="display:flex; gap:8px; align-items:center;">
+    <button class="btn-success" id="btnBannerInstall" style="padding:6px 12px; font-size:0.82rem;">Installa ora</button>
+    <button class="btn-secondary" id="btnDismissInstall" style="padding:6px 10px; font-size:0.82rem;">Chiudi</button>
+  </div>
+</div>
 
 <div class="game-container">
   <div class="board-wrapper">
@@ -538,6 +576,19 @@
     <div class="def-links" id="defLinks"></div>
     <div style="text-align:right; margin-top:14px;">
       <button class="btn-primary" id="btnCloseDef">Chiudi</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modale Installazione Smartphone -->
+<div class="modal-backdrop" id="installModal">
+  <div class="modal">
+    <h2>Installa Scarabeo su Smartphone</h2>
+    <p id="installGuideText">Per installare l'app a schermo intero:</p>
+    <p><strong>Android (Chrome / Realme / Edge):</strong> tocca il menu <strong>⋮</strong> in alto a destra e seleziona <em>"Installa app"</em> o <em>"Aggiungi a schermata Home"</em>.</p>
+    <p><strong>iPhone / iPad (Safari):</strong> tocca il pulsante <strong>Condividi</strong> (quadrato con freccia) e poi <em>"Aggiungi alla schermata Home"</em>.</p>
+    <div style="text-align:right; margin-top:14px;">
+      <button class="btn-primary" id="btnCloseInstallModal">Ho capito</button>
     </div>
   </div>
 </div>
@@ -1504,7 +1555,71 @@ async function openWordDefinition(rawWord) {
 window.openWordDefinition = openWordDefinition;
 document.getElementById("btnCloseOnline").onclick = () => document.getElementById("onlineModal").classList.remove("open");
 
-document.getElementById("startAI_Easy").onclick = () => { document.getElementById("startModal").classList.remove("open"); initGame("ai_easy"); };
+document.getElementById("startAI_Easy").onclick = () => { document.getElementById("startModal").classList.remove("open"); // ==================== INSTALLAZIONE PWA / SMARTPHONE ====================
+let deferredInstallPrompt = null;
+
+function isStandaloneApp() {
+  return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+}
+
+function syncInstallUI() {
+  const btnHeader = document.getElementById("btnInstall");
+  const banner = document.getElementById("installBanner");
+  if (!btnHeader || !banner) return;
+
+  if (isStandaloneApp()) {
+    btnHeader.style.display = "none";
+    banner.classList.remove("show");
+    return;
+  }
+
+  btnHeader.style.display = "inline-flex";
+  btnHeader.textContent = deferredInstallPrompt ? "📲 Installa App" : "📲 Aggiungi a Home";
+}
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  syncInstallUI();
+});
+
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = null;
+  syncInstallUI();
+  setStatus("Scarabeo è stato installato sul tuo smartphone!");
+});
+
+async function triggerInstallApp() {
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    const choice = await deferredInstallPrompt.userChoice;
+    deferredInstallPrompt = null;
+    syncInstallUI();
+    if (choice && choice.outcome === "accepted") {
+      setStatus("Installazione avviata!");
+    }
+    return;
+  }
+  document.getElementById("installModal").classList.add("open");
+}
+
+document.getElementById("btnInstall").onclick = triggerInstallApp;
+document.getElementById("btnBannerInstall").onclick = triggerInstallApp;
+document.getElementById("btnDismissInstall").onclick = () => {
+  document.getElementById("installBanner").classList.remove("show");
+};
+document.getElementById("btnCloseInstallModal").onclick = () => {
+  document.getElementById("installModal").classList.remove("open");
+};
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+
+syncInstallUI();
+initGame("ai_easy"); };
 document.getElementById("startAI_Med").onclick = () => { document.getElementById("startModal").classList.remove("open"); initGame("ai_med"); };
 document.getElementById("startLocal").onclick = () => { document.getElementById("startModal").classList.remove("open"); initGame("local"); };
 document.getElementById("startOnlineOpen").onclick = () => { document.getElementById("startModal").classList.remove("open"); document.getElementById("onlineModal").classList.add("open"); };
