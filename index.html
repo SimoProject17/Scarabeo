@@ -277,7 +277,35 @@
   }
 
   .history { max-height: 200px; overflow-y: auto; font-size: 0.84rem; display: flex; flex-direction: column; gap: 5px; }
-  .history-item { padding: 5px 8px; background: rgba(255,255,255,0.05); border-radius: 6px; display: flex; justify-content: space-between; }
+  .history-item { padding: 5px 8px; background: rgba(255,255,255,0.05); border-radius: 6px; display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .def-chip {
+    background: rgba(229, 184, 75, 0.16);
+    border: 1px solid rgba(229, 184, 75, 0.45);
+    color: var(--accent);
+    border-radius: 5px;
+    padding: 2px 6px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    cursor: pointer;
+    margin-left: 4px;
+  }
+  .def-chip:hover { background: rgba(229, 184, 75, 0.32); }
+  .def-badge {
+    display: inline-block;
+    font-size: 0.75rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(39, 174, 96, 0.25);
+    border: 1px solid #2ecc71;
+    color: #d5f5e3;
+    margin-bottom: 8px;
+  }
+  .def-links { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .def-links a {
+    font-size: 0.82rem;
+    color: var(--accent);
+    text-decoration: underline;
+  }
   .meta-row { display: flex; justify-content: space-between; font-size: 0.85rem; opacity: 0.9; margin-top: 6px; }
 
   .modal-backdrop {
@@ -501,6 +529,19 @@
   </div>
 </div>
 
+<!-- Modale Definizione Parola -->
+<div class="modal-backdrop" id="defModal">
+  <div class="modal">
+    <h2 id="defWordTitle">Definizione</h2>
+    <div id="defBadgeWrap"></div>
+    <p id="defBody" style="min-height:48px;">Ricerca in corso...</p>
+    <div class="def-links" id="defLinks"></div>
+    <div style="text-align:right; margin-top:14px;">
+      <button class="btn-primary" id="btnCloseDef">Chiudi</button>
+    </div>
+  </div>
+</div>
+
 <!-- Modale Regole -->
 <div class="modal-backdrop" id="rulesModal">
   <div class="modal">
@@ -646,6 +687,7 @@ const BONUS_MAP = {
 };
 
 const PROVINCE_SIGLE = new Set(["AG", "AL", "AN", "AO", "AP", "AQ", "AR", "AT", "AV", "BA", "BG", "BI", "BL", "BN", "BO", "BR", "BS", "BT", "BZ", "CA", "CB", "CE", "CH", "CL", "CN", "CO", "CR", "CS", "CT", "CZ", "EN", "FC", "FE", "FG", "FI", "FM", "FR", "GE", "GO", "GR", "IM", "IS", "KR", "LC", "LE", "LI", "LO", "LT", "LU", "MB", "MC", "ME", "MI", "MN", "MO", "MS", "MT", "NA", "NO", "NU", "OR", "PA", "PC", "PD", "PE", "PG", "PI", "PN", "PO", "PR", "PT", "PU", "PV", "PZ", "RA", "RC", "RE", "RG", "RI", "RM", "RN", "RO", "SA", "SI", "SO", "SP", "SR", "SS", "SU", "SV", "TA", "TE", "TN", "TO", "TP", "TR", "TS", "TV", "UD", "VA", "VB", "VC", "VE", "VI", "VR", "VT", "VV"]);
+const PROVINCE_INFO = {"AG": "Agrigento (Sicilia)", "AL": "Alessandria (Piemonte)", "AN": "Ancona (Marche)", "AO": "Aosta (Valle d'Aosta)", "AP": "Ascoli Piceno (Marche)", "AQ": "L'Aquila (Abruzzo)", "AR": "Arezzo (Toscana)", "AT": "Asti (Piemonte)", "AV": "Avellino (Campania)", "BA": "Bari (Puglia)", "BG": "Bergamo (Lombardia)", "BI": "Biella (Piemonte)", "BL": "Belluno (Veneto)", "BN": "Benevento (Campania)", "BO": "Bologna (Emilia-Romagna)", "BR": "Brindisi (Puglia)", "BS": "Brescia (Lombardia)", "BT": "Barletta-Andria-Trani (Puglia)", "BZ": "Bolzano (Trentino-Alto Adige)", "CA": "Cagliari (Sardegna)", "CB": "Campobasso (Molise)", "CE": "Caserta (Campania)", "CH": "Chieti (Abruzzo)", "CL": "Caltanissetta (Sicilia)", "CN": "Cuneo (Piemonte)", "CO": "Como (Lombardia)", "CR": "Cremona (Lombardia)", "CS": "Cosenza (Calabria)", "CT": "Catania (Sicilia)", "CZ": "Catanzaro (Calabria)", "EN": "Enna (Sicilia)", "FC": "Forlì-Cesena (Emilia-Romagna)", "FE": "Ferrara (Emilia-Romagna)", "FG": "Foggia (Puglia)", "FI": "Firenze (Toscana)", "FM": "Fermo (Marche)", "FR": "Frosinone (Lazio)", "GE": "Genova (Liguria)", "GO": "Gorizia (Friuli-Venezia Giulia)", "GR": "Grosseto (Toscana)", "IM": "Imperia (Liguria)", "IS": "Isernia (Molise)", "KR": "Crotone (Calabria)", "LC": "Lecco (Lombardia)", "LE": "Lecce (Puglia)", "LI": "Livorno (Toscana)", "LO": "Lodi (Lombardia)", "LT": "Latina (Lazio)", "LU": "Lucca (Toscana)", "MB": "Monza e della Brianza (Lombardia)", "MC": "Macerata (Marche)", "ME": "Messina (Sicilia)", "MI": "Milano (Lombardia)", "MN": "Mantova (Lombardia)", "MO": "Modena (Emilia-Romagna)", "MS": "Massa-Carrara (Toscana)", "MT": "Matera (Basilicata)", "NA": "Napoli (Campania)", "NO": "Novara (Piemonte)", "NU": "Nuoro (Sardegna)", "OR": "Oristano (Sardegna)", "PA": "Palermo (Sicilia)", "PC": "Piacenza (Emilia-Romagna)", "PD": "Padova (Veneto)", "PE": "Pescara (Abruzzo)", "PG": "Perugia (Umbria)", "PI": "Pisa (Toscana)", "PN": "Pordenone (Friuli-Venezia Giulia)", "PO": "Prato (Toscana)", "PR": "Parma (Emilia-Romagna)", "PT": "Pistoia (Toscana)", "PU": "Pesaro e Urbino (Marche)", "PV": "Pavia (Lombardia)", "PZ": "Potenza (Basilicata)", "RA": "Ravenna (Emilia-Romagna)", "RC": "Reggio Calabria (Calabria)", "RE": "Reggio Emilia (Emilia-Romagna)", "RG": "Ragusa (Sicilia)", "RI": "Rieti (Lazio)", "RM": "Roma (Lazio)", "RN": "Rimini (Emilia-Romagna)", "RO": "Rovigo (Veneto)", "SA": "Salerno (Campania)", "SI": "Siena (Toscana)", "SO": "Sondrio (Lombardia)", "SP": "La Spezia (Liguria)", "SR": "Siracusa (Sicilia)", "SS": "Sassari (Sardegna)", "SU": "Sud Sardegna (Sardegna)", "SV": "Savona (Liguria)", "TA": "Taranto (Puglia)", "TE": "Teramo (Abruzzo)", "TN": "Trento (Trentino-Alto Adige)", "TO": "Torino (Piemonte)", "TP": "Trapani (Sicilia)", "TR": "Terni (Umbria)", "TS": "Trieste (Friuli-Venezia Giulia)", "TV": "Treviso (Veneto)", "UD": "Udine (Friuli-Venezia Giulia)", "VA": "Varese (Lombardia)", "VB": "Verbano-Cusio-Ossola (Piemonte)", "VC": "Vercelli (Piemonte)", "VE": "Venezia (Veneto)", "VI": "Vicenza (Veneto)", "VR": "Verona (Veneto)", "VT": "Viterbo (Lazio)", "VV": "Vibo Valentia (Calabria)"};
 const IT_WORDS = new Set();
 let AI_WORD_LIST = [];
 
@@ -855,12 +897,20 @@ function renderSidebar() {
   if (state.history.length === 0) {
     histEl.innerHTML = `<div style="opacity:0.6;">Nessuna mossa ancora.</div>`;
   } else {
-    histEl.innerHTML = state.history.slice().reverse().map(h => `
+    histEl.innerHTML = state.history.slice().reverse().map(h => {
+      const isSpecial = h.words === "Passo" || h.words.startsWith("Cambio (");
+      const wordsHtml = isSpecial
+        ? h.words
+        : h.words.split(",").map(w => {
+            const clean = w.trim();
+            return `<button class="def-chip" type="button" onclick="openWordDefinition('${clean}')" title="Vedi definizione di ${clean}">📖 ${clean}</button>`;
+          }).join(" ");
+      return `
       <div class="history-item">
-        <span><strong>${h.player}</strong>: ${h.words}</span>
-        <span style="color:var(--accent); font-weight:700;">+${h.points}</span>
-      </div>
-    `).join("");
+        <span><strong>${h.player}</strong>: ${wordsHtml}</span>
+        <span style="color:var(--accent); font-weight:700; white-space:nowrap;">+${h.points}</span>
+      </div>`;
+    }).join("");
   }
 }
 
@@ -1410,6 +1460,48 @@ document.getElementById("btnNewGame").onclick = () => document.getElementById("s
 document.getElementById("btnOnline").onclick = () => document.getElementById("onlineModal").classList.add("open");
 document.getElementById("btnRules").onclick = () => document.getElementById("rulesModal").classList.add("open");
 document.getElementById("btnCloseRules").onclick = () => document.getElementById("rulesModal").classList.remove("open");
+document.getElementById("btnCloseDef").onclick = () => document.getElementById("defModal").classList.remove("open");
+
+async function openWordDefinition(rawWord) {
+  const word = rawWord.trim().toUpperCase();
+  const norm = normalizeDictWord(word);
+  document.getElementById("defWordTitle").textContent = word;
+  const badgeWrap = document.getElementById("defBadgeWrap");
+  const bodyEl = document.getElementById("defBody");
+  const linksEl = document.getElementById("defLinks");
+
+  badgeWrap.innerHTML = "";
+  const lower = word.toLowerCase();
+  linksEl.innerHTML = `
+    <a href="https://it.wiktionary.org/wiki/${encodeURIComponent(lower)}" target="_blank" rel="noopener">Apri su Wiktionary</a>
+    <a href="https://www.treccani.it/vocabolario/${encodeURIComponent(lower)}/" target="_blank" rel="noopener">Cerca su Treccani</a>
+  `;
+
+  document.getElementById("defModal").classList.add("open");
+
+  if (PROVINCE_INFO[norm]) {
+    badgeWrap.innerHTML = '<span class="def-badge">Sigla provincia italiana</span>';
+    bodyEl.textContent = `Sigla automobilistica della provincia di ${PROVINCE_INFO[norm]}.`;
+    return;
+  }
+
+  bodyEl.textContent = "Ricerca definizione su Wikipedia...";
+  try {
+    const res = await fetch(`https://it.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(lower)}`);
+    if (!res.ok) throw new Error("Non trovata");
+    const data = await res.json();
+    if (data && data.extract) {
+      badgeWrap.innerHTML = '<span class="def-badge">Wikipedia (IT)</span>';
+      bodyEl.textContent = data.extract;
+    } else {
+      throw new Error("Vuota");
+    }
+  } catch (e) {
+    bodyEl.textContent = "Definizione automatica non trovata (succede spesso con verbi coniugati, plurali o alterati). Usa i link qui sotto per consultare Wiktionary o Treccani.";
+  }
+}
+
+window.openWordDefinition = openWordDefinition;
 document.getElementById("btnCloseOnline").onclick = () => document.getElementById("onlineModal").classList.remove("open");
 
 document.getElementById("startAI_Easy").onclick = () => { document.getElementById("startModal").classList.remove("open"); initGame("ai_easy"); };
