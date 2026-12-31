@@ -1,0 +1,1538 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Scarabeo - Gioco da Tavolo</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+  :root {
+    --wood-dark: #4a2e1b;
+    --wood-mid: #6b4423;
+    --wood-light: #8d5c32;
+    --felt: #1e4d3b;
+    --felt-dark: #15382b;
+    --tile-bg: #f6ebd4;
+    --tile-border: #cbb38a;
+    --tile-shadow: #9e845c;
+    --tile-text: #2c1e12;
+    --tw: #c0392b;
+    --dw: #e67e22;
+    --tl: #2980b9;
+    --dl: #3498db;
+    --center: #d4af37;
+    --cell-bg: #265c47;
+    --cell-border: #194031;
+    --accent: #e5b84b;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: radial-gradient(circle at center, var(--wood-light), var(--wood-dark));
+    color: #f8f1e5;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 8px;
+  }
+
+  header {
+    width: 100%;
+    max-width: 1100px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 14px;
+    background: rgba(20, 12, 6, 0.55);
+    border: 1px solid rgba(229, 184, 75, 0.35);
+    border-radius: 12px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: var(--accent);
+    text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+  }
+
+  .header-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-weight: 700;
+    font-size: 0.9rem;
+    transition: transform 0.1s, filter 0.15s, background 0.15s;
+  }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .btn-primary { background: var(--accent); color: #2b1a0c; }
+  .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+  .btn-secondary { background: rgba(255,255,255,0.14); color: #f8f1e5; border: 1px solid rgba(255,255,255,0.2); }
+  .btn-secondary:hover:not(:disabled) { background: rgba(255,255,255,0.22); }
+  .btn-danger { background: #a93226; color: #fff; }
+  .btn-success { background: #27ae60; color: #fff; }
+
+  /* Layout principale */
+  .game-container {
+    width: 100%;
+    max-width: 1100px;
+    display: grid;
+    grid-template-columns: 1fr 290px;
+    gap: 14px;
+    align-items: start;
+  }
+
+  @media (max-width: 900px) {
+    .game-container {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* Tabellone */
+  .board-wrapper {
+    background: var(--wood-dark);
+    padding: 10px;
+    border-radius: 14px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.5), inset 0 0 0 2px #8a5a36;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .board {
+    display: grid;
+    grid-template-columns: repeat(15, 1fr);
+    grid-template-rows: repeat(15, 1fr);
+    gap: 2px;
+    width: 100%;
+    max-width: 580px;
+    aspect-ratio: 1 / 1;
+    background: var(--felt-dark);
+    padding: 4px;
+    border-radius: 6px;
+  }
+
+  .cell {
+    position: relative;
+    background: var(--cell-bg);
+    border: 1px solid var(--cell-border);
+    border-radius: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(7px, 1.3vw, 11px);
+    font-weight: 800;
+    color: rgba(255,255,255,0.85);
+    text-align: center;
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  .cell:hover { filter: brightness(1.18); }
+  .cell.tw { background: var(--tw); }
+  .cell.dw { background: var(--dw); }
+  .cell.tl { background: var(--tl); }
+  .cell.dl { background: var(--dl); }
+  .cell.center { background: var(--center); color: #3a2605; font-size: clamp(10px, 1.8vw, 16px); }
+  .cell.drag-over { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+  /* Tessere */
+  .tile {
+    width: 94%;
+    height: 94%;
+    background: linear-gradient(145deg, #fbf3e4, var(--tile-bg));
+    border: 1px solid var(--tile-border);
+    border-radius: 5px;
+    box-shadow: 0 2px 0 var(--tile-shadow), 0 3px 5px rgba(0,0,0,0.35);
+    color: var(--tile-text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    font-weight: 800;
+    font-size: clamp(12px, 2.4vw, 21px);
+    cursor: grab;
+    z-index: 2;
+  }
+  .tile:active { cursor: grabbing; }
+  .tile .pts {
+    position: absolute;
+    bottom: 1px;
+    right: 3px;
+    font-size: clamp(7px, 1vw, 10px);
+    font-weight: 700;
+    opacity: 0.85;
+  }
+  .tile.selected {
+    outline: 3px solid var(--accent);
+    transform: translateY(-4px);
+    z-index: 10;
+  }
+  .tile.temp {
+    box-shadow: 0 0 0 2px #f1c40f, 0 3px 6px rgba(0,0,0,0.4);
+  }
+  .tile.locked {
+    cursor: default;
+  }
+  .tile.joker-set {
+    color: #9b2226;
+  }
+
+  /* Leggio */
+  .rack-area {
+    margin-top: 12px;
+    width: 100%;
+    max-width: 580px;
+    background: linear-gradient(180deg, var(--wood-mid), var(--wood-dark));
+    border: 2px solid #8c5c34;
+    border-radius: 10px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-shadow: 0 6px 14px rgba(0,0,0,0.4);
+  }
+
+  .rack {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    min-height: 54px;
+    align-items: center;
+  }
+
+  .rack .tile {
+    width: 48px;
+    height: 48px;
+    font-size: 1.45rem;
+  }
+  .rack .tile .pts {
+    font-size: 0.72rem;
+    bottom: 2px;
+    right: 4px;
+  }
+
+  @media (max-width: 500px) {
+    .rack .tile { width: 40px; height: 40px; font-size: 1.2rem; }
+  }
+
+  .controls {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  /* Pannello laterale */
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .card {
+    background: rgba(20, 12, 6, 0.6);
+    border: 1px solid rgba(229, 184, 75, 0.25);
+    border-radius: 12px;
+    padding: 12px;
+  }
+
+  .card h3 {
+    font-size: 0.95rem;
+    color: var(--accent);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+  }
+
+  .player-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 10px;
+    border-radius: 8px;
+    margin-bottom: 6px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid transparent;
+  }
+  .player-row.active {
+    background: rgba(229, 184, 75, 0.18);
+    border-color: var(--accent);
+  }
+  .player-name { font-weight: 700; display: flex; align-items: center; gap: 6px; }
+  .player-score { font-size: 1.25rem; font-weight: 800; color: var(--accent); }
+
+  .status-bar {
+    font-size: 0.88rem;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: rgba(30, 77, 59, 0.7);
+    border: 1px solid rgba(255,255,255,0.15);
+    line-height: 1.4;
+  }
+
+  .history {
+    max-height: 200px;
+    overflow-y: auto;
+    font-size: 0.84rem;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .history-item {
+    padding: 5px 8px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 6px;
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .meta-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.85rem;
+    opacity: 0.9;
+    margin-top: 6px;
+  }
+
+  /* Modali */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.78);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+
+  .modal {
+    background: #2b1d12;
+    border: 2px solid var(--accent);
+    border-radius: 14px;
+    padding: 20px;
+    max-width: 460px;
+    width: 100%;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.65);
+    color: #f8f1e5;
+  }
+  .modal h2 { color: var(--accent); margin-bottom: 12px; font-size: 1.4rem; }
+  .modal p { font-size: 0.92rem; line-height: 1.45; margin-bottom: 12px; opacity: 0.92; }
+
+  .mode-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .mode-btn {
+    text-align: left;
+    padding: 12px;
+    background: rgba(255,255,255,0.08);
+    color: #f8f1e5;
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 10px;
+  }
+  .mode-btn:hover { background: rgba(229, 184, 75, 0.2); border-color: var(--accent); }
+  .mode-btn small { display: block; font-weight: 400; opacity: 0.8; margin-top: 2px; }
+
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 0.85rem; margin-bottom: 4px; color: var(--accent); font-weight: 600; }
+  .field input, .field select {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.25);
+    background: rgba(0,0,0,0.3);
+    color: #fff;
+    font-size: 0.95rem;
+  }
+
+  .alpha-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .alpha-btn {
+    padding: 10px 0;
+    background: var(--tile-bg);
+    color: var(--tile-text);
+    font-weight: 800;
+    font-size: 1.05rem;
+  }
+
+  .room-code {
+    font-family: monospace;
+    font-size: 1.35rem;
+    letter-spacing: 2px;
+    background: rgba(0,0,0,0.4);
+    padding: 10px;
+    border-radius: 8px;
+    text-align: center;
+    color: var(--accent);
+    border: 1px dashed var(--accent);
+    margin: 8px 0;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  .checkbox-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.85rem;
+    margin-top: 6px;
+    cursor: pointer;
+  }
+  .checkbox-row input { width: auto; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🐞 SCARABEO</div>
+  <div class="header-actions">
+    <button class="btn-secondary" id="btnNewGame">Nuova Partita</button>
+    <button class="btn-secondary" id="btnOnline">Online P2P</button>
+    <button class="btn-secondary" id="btnRules">Regole</button>
+  </div>
+</header>
+
+<div class="game-container">
+  <div class="board-wrapper">
+    <div class="board" id="board"></div>
+
+    <div class="rack-area">
+      <div class="rack" id="rack"></div>
+      <div class="controls">
+        <button class="btn-success" id="btnPlay">Gioca Parola</button>
+        <button class="btn-secondary" id="btnRecall">Ritira</button>
+        <button class="btn-secondary" id="btnShuffle">Mescola</button>
+        <button class="btn-secondary" id="btnSwap">Cambia</button>
+        <button class="btn-danger" id="btnPass">Passa</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar">
+    <div class="card">
+      <h3>Giocatori</h3>
+      <div id="playersList"></div>
+      <div class="meta-row">
+        <span>Sacchetto: <strong id="bagCount">130</strong> tessere</span>
+        <span id="modeBadge">vs AI</span>
+      </div>
+      <label class="checkbox-row">
+        <input type="checkbox" id="strictDict" checked>
+        <span>Verifica dizionario italiano</span>
+      </label>
+    </div>
+
+    <div class="card">
+      <h3>Stato</h3>
+      <div class="status-bar" id="statusMsg">Benvenuto in Scarabeo! Tocca una lettera e poi una casella, oppure trascinala.</div>
+    </div>
+
+    <div class="card">
+      <h3>Cronologia</h3>
+      <div class="history" id="historyList">
+        <div style="opacity:0.6;">Nessuna mossa ancora.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modale Nuova Partita -->
+<div class="modal-backdrop open" id="startModal">
+  <div class="modal">
+    <h2>Nuova Partita a Scarabeo</h2>
+    <p>Scegli la modalità di gioco. Tutto funziona direttamente nel browser, anche su GitHub Pages.</p>
+    <div class="mode-grid">
+      <button class="mode-btn" id="startAI_Easy">
+        🤖 Contro Computer (Facile)
+        <small>Ottimo per una partita rilassante</small>
+      </button>
+      <button class="mode-btn" id="startAI_Med">
+        🧠 Contro Computer (Medio)
+        <small>Cerca parole più lunghe e caselle bonus</small>
+      </button>
+      <button class="mode-btn" id="startLocal">
+        👥 Locale (Passa e Gioca)
+        <small>Due giocatori sullo stesso dispositivo con schermo di copertura</small>
+      </button>
+      <button class="mode-btn" id="startOnlineOpen">
+        🌐 Multigiocatore Online (P2P)
+        <small>Gioca con un amico tramite codice stanza (PeerJS)</small>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Modale Online P2P -->
+<div class="modal-backdrop" id="onlineModal">
+  <div class="modal">
+    <h2>Multigiocatore Online (P2P)</h2>
+    <p>Crea una stanza e invia il codice al tuo avversario, oppure inserisci il suo codice per unirti.</p>
+    <div class="field">
+      <button class="btn-primary" id="btnCreateRoom" style="width:100%;">Crea Stanza</button>
+      <div id="roomInfo" style="display:none; margin-top:8px;">
+        <div class="room-code" id="roomCodeDisplay">----</div>
+        <p style="font-size:0.82rem; margin:4px 0;">Condividi questo codice. In attesa dell'avversario...</p>
+      </div>
+    </div>
+    <hr style="border:none; border-top:1px solid rgba(255,255,255,0.15); margin:12px 0;">
+    <div class="field">
+      <label for="joinCodeInput">Unisciti a una stanza</label>
+      <input type="text" id="joinCodeInput" placeholder="Incolla il codice stanza">
+    </div>
+    <div style="display:flex; gap:8px; justify-content:flex-end;">
+      <button class="btn-secondary" id="btnCloseOnline">Chiudi</button>
+      <button class="btn-success" id="btnJoinRoom">Unisciti</button>
+    </div>
+    <p id="onlineStatus" style="margin-top:10px; font-size:0.84rem; color:#f1c40f;"></p>
+  </div>
+</div>
+
+<!-- Modale Selettore Jolly -->
+<div class="modal-backdrop" id="jokerModal">
+  <div class="modal">
+    <h2>Scegli lettera per il Jolly</h2>
+    <p>Lo Scarabeo (Jolly) vale 0 punti e può rappresentare qualsiasi lettera.</p>
+    <div class="alpha-grid" id="alphaGrid"></div>
+  </div>
+</div>
+
+<!-- Modale Cambio Tessere -->
+<div class="modal-backdrop" id="swapModal">
+  <div class="modal">
+    <h2>Cambia Tessere</h2>
+    <p>Seleziona le tessere che vuoi rimettere nel sacchetto (passerai il turno).</p>
+    <div class="rack" id="swapRack" style="margin:12px 0;"></div>
+    <div style="display:flex; gap:8px; justify-content:flex-end;">
+      <button class="btn-secondary" id="btnCancelSwap">Annulla</button>
+      <button class="btn-primary" id="btnConfirmSwap">Conferma Cambio</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modale Passa e Gioca -->
+<div class="modal-backdrop" id="privacyModal">
+  <div class="modal" style="text-align:center;">
+    <h2 id="privacyTitle">Turno del Giocatore 2</h2>
+    <p>Passa il dispositivo al giocatore successivo e premi il pulsante per scoprire il leggio.</p>
+    <button class="btn-primary" id="btnRevealTurn">Sono pronto</button>
+  </div>
+</div>
+
+<!-- Modale Regole -->
+<div class="modal-backdrop" id="rulesModal">
+  <div class="modal">
+    <h2>Regole di Scarabeo</h2>
+    <p><strong>1.</strong> La prima parola deve passare per la stella centrale (★).</p>
+    <p><strong>2.</strong> Le parole successive devono collegarsi ad almeno una tessera già presente sul tabellone.</p>
+    <p><strong>3.</strong> Tutte le tessere giocate in un turno devono trovarsi sulla stessa riga o colonna.</p>
+    <p><strong>4.</strong> Bonus: <strong>2L</strong> (doppia lettera), <strong>3L</strong> (tripla lettera), <strong>2P</strong> (doppia parola), <strong>3P</strong> (tripla parola). Usare tutte e 7 le tessere dà <strong>+50 punti</strong> (Scarabeo!).</p>
+    <p><strong>5.</strong> Puoi disattivare la verifica del dizionario dal pannello laterale se vuoi giocare parole libere o regionali.</p>
+    <div style="text-align:right;">
+      <button class="btn-primary" id="btnCloseRules">Ho capito</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==================== CONFIGURAZIONE ====================
+const BOARD_SIZE = 15;
+const RACK_SIZE = 7;
+
+// Distribuzione italiana classica Scarabeo (130 tessere totali)
+const TILE_DIST = [
+  ['A',1,12], ['B',4,4], ['C',1,7], ['D',4,4], ['E',1,12],
+  ['F',4,4],  ['G',4,4], ['H',8,2], ['I',1,12], ['L',2,6],
+  ['M',2,6],  ['N',2,6], ['O',1,12], ['P',3,4], ['Q',10,2],
+  ['R',1,7],  ['S',1,7], ['T',1,7], ['U',4,4], ['V',4,4],
+  ['Z',8,2],  ['?',0,2] // 2 Jolly / Scarabeo
+];
+
+const LETTER_POINTS = {};
+TILE_DIST.forEach(([l, p]) => LETTER_POINTS[l] = p);
+
+// Caselle bonus standard 15x15
+const BONUS_MAP = {
+  // 3P
+  "0,0":"tw","0,7":"tw","0,14":"tw","7,0":"tw","7,14":"tw","14,0":"tw","14,7":"tw","14,14":"tw",
+  // 2P
+  "1,1":"dw","2,2":"dw","3,3":"dw","4,4":"dw","1,13":"dw","2,12":"dw","3,11":"dw","4,10":"dw",
+  "13,1":"dw","12,2":"dw","11,3":"dw","10,4":"dw","13,13":"dw","12,12":"dw","11,11":"dw","10,10":"dw",
+  // 3L
+  "1,5":"tl","1,9":"tl","5,1":"tl","5,5":"tl","5,9":"tl","5,13":"tl",
+  "9,1":"tl","9,5":"tl","9,9":"tl","9,13":"tl","13,5":"tl","13,9":"tl",
+  // 2L
+  "0,3":"dl","0,11":"dl","2,6":"dl","2,8":"dl","3,0":"dl","3,7":"dl","3,14":"dl",
+  "6,2":"dl","6,6":"dl","6,8":"dl","6,12":"dl","7,3":"dl","7,11":"dl",
+  "8,2":"dl","8,6":"dl","8,8":"dl","8,12":"dl","11,0":"dl","11,7":"dl","11,14":"dl",
+  "12,6":"dl","12,8":"dl","14,3":"dl","14,11":"dl",
+  // Centro
+  "7,7":"center"
+};
+
+// Dizionario italiano integrato (compatto ma ricco di parole comuni per AI e validazione)
+const IT_WORDS = new Set([
+  "A","AL","AN","AR","AS","AT","DA","DE","DI","DO","ED","EL","EN","ER","ES","EX","FA","FI","FO",
+  "GI","HA","HO","IL","IN","IO","LA","LE","LI","LO","MA","ME","MI","NE","NO","OH","OR","OS","PA",
+  "PE","PI","PO","PU","RE","SA","SE","SI","SO","SU","TE","TI","TO","TU","UN","VA","VE","VI","VO",
+  "AGO","AIA","ALA","ALI","AMO","ANO","APE","API","ARA","ARE","ARI","ARO","ARS","ART","ASS","ATI",
+  "ATO","AVE","AVO","BAR","BEL","BEN","BES","BIS","BLU","BUE","BUI","BUO","BUS","CAN","CAP","CAR",
+  "CHE","CHI","CIO","COL","CON","COR","COS","CUI","DAL","DAR","DEA","DEI","DEL","DEN","DEO","DES",
+  "DIA","DIE","DIO","DIR","DOL","DON","DOR","DOS","DUE","DUI","DUL","ECO","EGO","ERA","ERE","ERI",
+  "ERO","ETA","FAL","FAN","FAR","FAZ","FE","FEO","FIA","FIE","FIL","FIN","FIO","FIR","FIS","FLU",
+  "FOI","FOR","FRA","FRE","FRU","FUI","FUM","FUN","FUO","GAS","GEL","GEN","GER","GIA","GIO","GIR",
+  "GIU","GNU","GOL","GRA","GRU","GUA","GUS","HAN","ICI","IDA","IDE","IDI","IDO","IER","ILL","IMO",
+  "IRA","IRE","IRI","IRO","ISO","ITA","ITE","ITO","LAV","LEI","LEO","LER","LES","LET","LIA","LIE",
+  "LIL","LIN","LIO","LIS","LIT","LIZ","LOC","LOD","LON","LOR","LOS","LUI","LUL","LUN","LUS","LUX",
+  "MAI","MAL","MAN","MAR","MAS","MAT","MAZ","MEL","MEN","MES","MET","MIA","MIE","MIL","MIN","MIO",
+  "MIS","MIT","MOD","MOL","MON","MOR","MOS","MOT","MOZ","MUC","MUL","MUN","MUR","MUS","MUT","NAZ",
+  "NEI","NEL","NEM","NEO","NER","NES","NET","NIA","NIE","NIO","NIT","NOI","NOM","NON","NOR","NOS",
+  "NOT","NOV","NOZ","NUA","NUD","NUL","NUM","NUN","NUO","NUT","NUV","OCA","ODA","ODE","ODI","ODO",
+  "OGN","OIM","OLE","OLI","OLM","OMO","ONA","OND","ONE","ONI","ONO","ORA","ORE","ORI","ORO","ORZ",
+  "OSA","OSE","OSI","OSO","OSS","OSTA","OSTE","OSTO","OVA","OVE","OVI","OVO","PAC","PAD","PAG","PAI",
+  "PAL","PAN","PAR","PAS","PAT","PAV","PAZ","PEC","PED","PEG","PEL","PEN","PER","PES","PET","PEV",
+  "PEZ","PIA","PIE","PIL","PIN","PIO","PIP","PIR","PIS","PIT","PIU","PLU","POC","POD","POI","POL",
+  "POM","PON","POP","POR","POS","POT","POV","POZ","PRA","PRE","PRI","PRO","PRU","PUB","PUD","PUL",
+  "PUN","PUO","PUR","PUS","PUT","QUA","QUE","QUI","QUO","RAD","RAF","RAG","RAI","RAL","RAM","RAN",
+  "RAP","RAR","RAS","RAT","RAV","RAZ","REA","REC","RED","REF","REG","REI","REL","REM","REN","REO",
+  "REP","RER","RES","RET","REV","REZ","RIA","RIC","RID","RIE","RIF","RIG","RIL","RIM","RIN","RIO",
+  "RIP","RIR","RIS","RIT","RIV","RIZ","ROB","ROC","ROD","ROG","ROL","ROM","RON","ROP","ROR","ROS",
+  "ROT","ROV","ROZ","RUB","RUD","RUF","RUG","RUI","RUL","RUM","RUN","RUP","RUR","RUS","RUT","RUV",
+  "ACQUA","AEREA","AEREO","AFFARE","AGILE","AGORA","AIUTO","ALBERO","ALCOOL","ALGERI","ALIBI","ALICE",
+  "ALLEA","ALLORA","ALMENO","ALTARE","ALTEZZA","ALTRO","ALUNNO","AMACA","AMANTE","AMARO","AMICO","AMORE",
+  "ANATRA","ANCA","ANCHE","ANCORA","ANELLO","ANGELO","ANGOLO","ANIMA","ANIMO","ANNATA","ANNO","ANSIA",
+  "ANTICA","ANTICO","APE","APERTO","APRILE","AQUILA","ARABIA","ARANCIA","ARATRO","ARCO","ARDERE","ARENA",
+  "ARGENTO","ARIA","ARIDA","ARIDO","ARMA","ARMARE","ARMONIA","AROMA","ARPA","ARRESTO","ARRIVO","ARTE",
+  "ARTISTA","ASCOLTO","ASINO","ASMA","ASPETTO","ASSAI","ASSEDIO","ASSI","ASSO","ASTRA","ASTRATTO","ATLETA",
+  "ATOMO","ATTESA","ATTIMO","ATTORE","AUTORE","AUTUNNO","AVANTI","AVARO","AVENA","AVERE","AVVIO","AZIONE",
+  "BACIO","BAGNO","BALLO","BAMBINO","BANANA","BANCA","BANDA","BARBA","BARCA","BARRA","BASE","BASSO",
+  "BASTA","BATTE","BECCO","BELLA","BELLO","BENE","BENSÌ","BERE","BESTIA","BIANCA","BIANCO","BIBITA",
+  "BICCHIERE","BICI","BIGLIA","BINARIO","BIRRA","BISOGNO","BOCCA","BOLLA","BOLLE","BOMBA","BONTA","BORDO",
+  "BORSA","BOSCO","BOTTE","BRACCIO","BRAVA","BRAVO","BREVE","BRODO","BRUNO","BRUTTO","BUCA","BUCO",
+  "BUIO","BUONO","BURRO","BUSTA","BUSTO",
+  "CACAO","CACCIA","CADERE","CAFFE","CALCIO","CALDO","CALMA","CALZA","CAMBIO","CAMERA","CAMPO","CANALE",
+  "CANCRO","CANE","CANTO","CAPELLO","CAPO","CAPRA","CARATTERE","CARBONE","CARICO","CARINO","CARNE","CARO",
+  "CARRO","CARTA","CASA","CASO","CASSA","CASTELLO","CATENA","CAUSA","CAVALLO","CENA","CENTRO","CERA",
+  "CERCA","CERCHIO","CERTO","CERVO","CESTA","CHIAMO","CHIAVE","CHIESA","CHILO","CHIUSO","CIBO","CIELO",
+  "CIFRA","CIMA","CINEMA","CINQUE","CINTA","CIOCCOLATO","CIRCO","CITTA","CLASSE","CLIMA","CLUB","CODA",
+  "COLLA","COLLO","COLORE","COLPA","COLPO","COLTIVARE","COME","COMODO","COMPITO","COMUNE","CONCA","CONTO",
+  "COPPA","CORAGGIO","CORDA","CORNO","CORONA","CORPO","CORSA","CORSO","CORTE","CORTO","COSA","COSTA",
+  "COTONE","CREMA","CRISI","CROCE","CRUDO","CUCCIOLO","CUORE","CURA","CURVA",
+  "DADO","DAMA","DANNO","DANZA","DATA","DATO","DENTE","DENTRO","DESTINO","DESTRA","DIARIO","DIECI",
+  "DIETRO","DIFESA","DIGA","DINO","DITO","DIVANO","DOCCIA","DOLCE","DOLORE","DOMANDA","DOMANI","DONNA",
+  "DONO","DOPO","DORMIRE","DOVE","DOVERE","DRAGO","DUCA","DURA","DURO",
+  "EBANO","ECOLOGIA","EDERA","EFFETTO","ELICA","ELMO","ENIGMA","EPOCA","EQUA","ERBA","EREDE","EROE",
+  "ERRORE","ESAME","ESEMPIO","ESTATE","ETERE","EURO","EVENTO",
+  "FACCIA","FACILE","FAGIOLO","FALCO","FAME","FAMIGLIA","FANGO","FARINA","FARFALLA","FARO","FASE","FATTO",
+  "FAVOLA","FAVORE","FEBBRE","FEDE","FELICE","FEMMINA","FERITA","FERRO","FESTA","FETTA","FIAMMA","FIANCO",
+  "FIATO","FICO","FIGLIA","FIGLIO","FILA","FILM","FILO","FINESTRA","FINE","FINO","FIORE","FIRMA",
+  "FISICA","FIUME","FLAUTA","FLAUTO","FOGLIA","FOGLIO","FOLLA","FONDO","FONTANA","FORBICE","FORESTA","FORMA",
+  "FORNO","FORSE","FORTE","FORZA","FOSSO","FOTO","FRANCO","FRATE","FRASE","FRETTA","FREDDO","FRONTE",
+  "FRUTTA","FRUTTO","FUGA","FUMO","FUNGO","FUOCO","FUORI","FURBO","FUSIONE",
+  "GABBIA","GALLO","GAMBA","GARA","GATTA","GATTO","GELO","GEMMA","GENTE","GENIO","GESTO","GHIACCIO",
+  "GIALLO","GIARDINO","GIOCO","GIOIA","GIORNO","GIRAFFA","GIRO","GIUDICE","GIUGNO","GIUSTO","GLOBO","GLORIA",
+  "GOLA","GOLFO","GOMMA","GONNA","GOVERNO","GRADO","GRANO","GRASSO","GRAZIA","GRIDO","GRIGIO","GRUPPO",
+  "GUANTO","GUARDIA","GUERRA","GUIDA","GUSTO",
+  "IDEA","IDOLO","IMMAGINE","IMPERO","INIZIO","INNO","INSETTO","INTERNO","INVERNO","ISOLA","ITALIA",
+  "LADRO","LAGO","LAMA","LAMPADA","LANA","LANCIA","LARGO","LATTE","LAVORO","LEGGE","LEGNO","LENTO",
+  "LEONE","LEPRE","LETTERA","LETTO","LEZIONE","LIBERO","LIBRO","LIMONE","LINEA","LINGUA","LIRA","LISTA",
+  "LIVORE","LOCALE","LONTANO","LOTTA","LUCE","LUGLIO","LUNA","LUNEDÌ","LUNGO","LUOGO","LUPO","LUSSO",
+  "MACCHINA","MADRE","MAESTRO","MAGIA","MAGLIA","MAGO","MAIALE","MALATO","MALE","MALLO","MANCA","MANCIA",
+  "MANCO","MANGIARE","MANO","MANTA","MAPPA","MARCIA","MARCO","MARE","MARITO","MARMO","MARTE","MARZO",
+  "MASCHERA","MASSA","MATERIA","MATITA","MATTO","MAZZE","MAZZO","MEDICO","MEGLIO","MELA","MELONE","MEMORIA",
+  "MENO","MENTE","MESE","MESSA","META","METALLO","METRO","MEZZO","MIELE","MILIONE","MILLE","MINA",
+  "MINUTO","MIRA","MISURA","MODA","MODO","MOGLIE","MOLLE","MOLTO","MONDO","MONETA","MONTE","MORALE",
+  "MORBIDO","MORIRE","MORTE","MOSCA","MOSSA","MOSTRO","MOTIVO","MOTO","MUCCA","MURO","MUSEO","MUSICA",
+  "NANO","NARICE","NASO","NATALE","NATURA","NAVE","NEBBIA","NEGOZIO","NEMICO","NERO","NERVO","NESSUNO",
+  "NEVE","NIDO","NIPOTE","NOBLE","NOCE","NODO","NOME","NONNA","NONNO","NORD","NORMA","NOTA",
+  "NOTTE","NOVE","NUOVA","NUOVO","NUVOLA",
+  "OCCHIO","OCEANO","ODIO","ODORE","OFFERTA","OGGI","OGNI","OLIO","OLIVA","OMBRA","ONDA","ONORE",
+  "OPERA","OPINIONE","ORARIO","ORAZIO","ORCA","ORDINE","ORECCHIO","ORGANO","ORGOGLIO","ORIENTE","ORMA",
+  "ORSO","ORTO","ORZO","OSSO","OSTELLO","OTTO","OVEST",
+  "PACE","PACCO","PADRE","PAESE","PAGINA","PALA","PALAZZO","PALCO","PALLA","PALMA","PANE","PANNA",
+  "PANNO","PANTALONE","PAOLO","PAPA","PARCO","PARETE","PARLA","PAROLA","PARTE","PASSATO","PASSO","PASTA",
+  "PATATA","PATTO","PAURA","PAUSA","PAVONE","PECCE","PECORA","PELLE","PENNA","PENSARE","PENSIERO","PEPE",
+  "PERA","PERCHE","PERDERE","PERLA","PERSA","PERSONA","PESCA","PESCE","PESO","PETTO","PEZZO","PIANO",
+  "PIANTA","PIATTO","PIAZZA","PICCOLO","PIEDE","PIENO","PIETRA","PIGRO","PINO","PIOGGIA","PIOMBO","PIPA",
+  "PISCINA","PISTA","PIZZA","PLANO","POCHI","POESIA","POETA","POLENTA","POLITICA","POLIZIA","POLLO","POLSO",
+  "POLVERE","POMO","POMODORO","PONTE","POPOLO","PORCO","PORTA","PORTO","POSTA","POSTO","POTERE","POVERO",
+  "POZZO","PRANZO","PRATO","PREMIO","PRESTO","PRETE","PREZZO","PRIMO","PROVA","PRUGNA","PULITO","PUNTA",
+  "PUNTO",
+  "QUADRO","QUALE","QUANDO","QUANTO","QUARTO","QUASI","QUATTRO","QUELLO","QUESTO","QUIETE","QUINTO","QUOTA",
+  "RABBIA","RADICE","RADIO","RAGAZZO","RAGGIO","RAGIONE","RAGNO","RAME","RAMO","RANA","RAPIDO","RARO",
+  "RASOIO","RATTO","REALE","REAZIONE","REGALO","REGINA","REGNO","REGOLA","REMO","RENA","RESTO","RETE",
+  "RICCO","RICORDO","RIDO","RIGA","RISO","RIVA","ROBA","ROCCIA","ROMA","RONDA","ROSA","ROSSO",
+  "RUOTA","RUSSO",
+  "SABBIA","SABATO","SACCO","SALA","SALE","SALTO","SALUTE","SANGUE","SANO","SANTO","SAPERE","SAPONE",
+  "SARTORIA","SASSO","SCALA","SCARABEO","SCARPA","SCATOLA","SCELTA","SCENA","SCHIENA","SCIMMIA","SCOGLIO","SCOPO",
+  "SCORZA","SCRIVERE","SCUDO","SCUOLA","SCURO","SCUSA","SEDIA","SEGNO","SEGRETO","SELVAGGIO","SEME","SEMPRE",
+  "SENSO","SENTIRE","SENZA","SERA","SERENO","SERIE","SERPE","SERVIRE","SESSO","SETA","SETE","SETTE",
+  "SFERA","SFIDA","SFORZO","SGUARDO","SIGARO","SIGNORA","SIGNORE","SILENZIO","SIMILE","SINDACO","SISTEMA","SITO",
+  "SOGLIA","SOGNO","SOLDATO","SOLDO","SOLE","SOLO","SONNO","SOPRA","SORELLA","SORRISO","SORTE","SOSPIRO",
+  "SOSTA","SOTTO","SPADA","SPALLA","SPAZIO","SPECCHIO","SPERANZA","SPESA","SPIAGGIA","SPINA","SPIRITO","SPORT",
+  "SPOSO","STAGIONE","STALLA","STAMPA","STANCO","STANZA","STARE","STELLA","STESSO","STILE","STOMACO","STORIA",
+  "STRADA","STRANO","STREGA","STRETTO","STUDIO","STUFO","STUPIDO","SUCCO","SUD","SUONO","SUPER","SVEGLIA",
+  "TAPPETO","TARDO","TARTARUGA","TASCA","TASSA","TAVOLA","TAVOLO","TAZZA","TEATRO","TELA","TEMA","TEMPO",
+  "TENDA","TENERE","TENSIONE","TENTARE","TERRA","TERZO","TESORO","TESTA","TESTO","TIGRE","TIMIDE","TIMORE",
+  "TINTA","TIPO","TIRA","TITOLO","TOCCO","TONDO","TONO","TOPO","TORRE","TORTA","TOSSE","TRENO",
+  "TRIBÙ","TRISTE","TRONCO","TROPPO","TROVA","TUBO","TUO","TUONO","TURNO","TUTTO",
+  "UCCELLO","UFFICIO","UGUALE","ULTIMO","UMANO","UMIDO","UMORE","UNICO","UNIONE","UOMO","UOVO","URAGANO",
+  "URLO","USARE","USCITA","UTILE",
+  "VACANZA","VACCA","VAGO","VALLE","VALORE","VASCA","VASO","VECCHIO","VEDERE","VELA","VELENO","VELO",
+  "VELOCE","VENA","VENDITA","VENERDÌ","VENTO","VENTRE","VERDE","VERO","VERSO","VESTE","VETRO","VIAGGIO",
+  "VIALE","VICINO","VIDEO","VIGNA","VILLA","VINCERE","VINO","VIOLA","VISO","VISTA","VITA","VITTORIA",
+  "VIVO","VOCE","VOGLIA","VOLARE","VOLO","VOLPE","VOLTA","VOLTO","VOTO","VUOTO",
+  "ZAINO","ZAMPA","ZANNA","ZANZARA","ZEBRA","ZERO","ZIA","ZIO","ZITTO","ZONA","ZOO","ZUCCA","ZUCCHERO","ZUPPA"
+]);
+
+// ==================== STATO DI GIOCO ====================
+let state = {
+  board: [], // 15x15 di null o { letter, points, isJoker, locked }
+  bag: [],
+  players: [
+    { name: "Tu", score: 0, rack: [] },
+    { name: "Computer", score: 0, rack: [] }
+  ],
+  turn: 0,
+  mode: "ai_easy", // ai_easy, ai_med, local, online_host, online_guest
+  placedThisTurn: [], // [{r, c, tile, rackIndex}]
+  selectedRackIdx: null,
+  history: [],
+  passStreak: 0,
+  gameOver: false,
+  isFirstMove: true
+};
+
+let swapSelected = new Set();
+let pendingJokerCallback = null;
+let peer = null;
+let conn = null;
+let myPlayerIndex = 0; // Per online
+
+// ==================== INIZIALIZZAZIONE ====================
+function createBag() {
+  const bag = [];
+  TILE_DIST.forEach(([letter, pts, count]) => {
+    for (let i = 0; i < count; i++) {
+      bag.push({ letter, points: pts, isJoker: letter === '?' });
+    }
+  });
+  for (let i = bag.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [bag[i], bag[j]] = [bag[j], bag[i]];
+  }
+  return bag;
+}
+
+function drawTiles(player, count) {
+  while (player.rack.length < RACK_SIZE && count > 0 && state.bag.length > 0) {
+    player.rack.push(state.bag.pop());
+    count--;
+  }
+}
+
+function initGame(mode, playerNames = null) {
+  state.mode = mode;
+  state.board = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null));
+  state.bag = createBag();
+  state.placedThisTurn = [];
+  state.selectedRackIdx = null;
+  state.history = [];
+  state.passStreak = 0;
+  state.gameOver = false;
+  state.isFirstMove = true;
+  state.turn = 0;
+
+  let p1 = "Tu", p2 = "Computer";
+  if (mode === "local") { p1 = "Giocatore 1"; p2 = "Giocatore 2"; }
+  else if (mode === "online_host") { p1 = "Tu (Host)"; p2 = "Avversario"; myPlayerIndex = 0; }
+  else if (mode === "online_guest") { p1 = "Host"; p2 = "Tu (Ospite)"; myPlayerIndex = 1; }
+  if (playerNames) { p1 = playerNames[0]; p2 = playerNames[1]; }
+
+  state.players = [
+    { name: p1, score: 0, rack: [] },
+    { name: p2, score: 0, rack: [] }
+  ];
+
+  drawTiles(state.players[0], RACK_SIZE);
+  drawTiles(state.players[1], RACK_SIZE);
+
+  renderAll();
+  setStatus(mode === "online_guest" ? "In attesa della prima mossa dell'Host..." : `Tocca a ${state.players[state.turn].name}!`);
+
+  if (mode === "online_host" && conn && conn.open) {
+    sendOnlineState("SYNC_START");
+  }
+}
+
+// ==================== RENDERING ====================
+function renderAll() {
+  renderBoard();
+  renderRack();
+  renderSidebar();
+  updateControls();
+}
+
+function renderBoard() {
+  const boardEl = document.getElementById("board");
+  boardEl.innerHTML = "";
+  for (let r = 0; r < BOARD_SIZE; r++) {
+    for (let c = 0; c < BOARD_SIZE; c++) {
+      const cell = document.createElement("div");
+      const bonus = BONUS_MAP[`${r},${c}`];
+      cell.className = "cell" + (bonus ? ` ${bonus}` : "");
+      cell.dataset.r = r;
+      cell.dataset.c = c;
+
+      const tile = state.board[r][c];
+      if (tile) {
+        const tEl = createTileElement(tile, tile.locked ? "locked" : "temp");
+        if (tile.isJoker) tEl.classList.add("joker-set");
+        if (!tile.locked) {
+          tEl.addEventListener("click", (e) => {
+            e.stopPropagation();
+            recallSingleTile(r, c);
+          });
+        }
+        cell.appendChild(tEl);
+      } else {
+        if (bonus === "tw") cell.textContent = "3P";
+        else if (bonus === "dw") cell.textContent = "2P";
+        else if (bonus === "tl") cell.textContent = "3L";
+        else if (bonus === "dl") cell.textContent = "2L";
+        else if (bonus === "center") cell.textContent = "★";
+      }
+
+      cell.addEventListener("click", () => handleCellClick(r, c));
+      cell.addEventListener("dragover", (e) => {
+        if (!state.board[r][c]) {
+          e.preventDefault();
+          cell.classList.add("drag-over");
+        }
+      });
+      cell.addEventListener("dragleave", () => cell.classList.remove("drag-over"));
+      cell.addEventListener("drop", (e) => {
+        e.preventDefault();
+        cell.classList.remove("drag-over");
+        const idx = e.dataTransfer.getData("text/plain");
+        if (idx !== "") placeTileFromRack(parseInt(idx, 10), r, c);
+      });
+
+      boardEl.appendChild(cell);
+    }
+  }
+}
+
+function createTileElement(tile, extraClass = "") {
+  const el = document.createElement("div");
+  el.className = `tile ${extraClass}`.trim();
+  const displayLetter = tile.letter === "?" ? "🐞" : tile.letter;
+  el.innerHTML = `${displayLetter}<span class="pts">${tile.points}</span>`;
+  return el;
+}
+
+function isMyTurn() {
+  if (state.gameOver) return false;
+  if (state.mode.startsWith("ai_")) return state.turn === 0;
+  if (state.mode === "local") return true;
+  if (state.mode.startsWith("online_")) return state.turn === myPlayerIndex;
+  return true;
+}
+
+function renderRack() {
+  const rackEl = document.getElementById("rack");
+  rackEl.innerHTML = "";
+  const activePlayer = state.mode.startsWith("online_") ? state.players[myPlayerIndex] : state.players[state.turn];
+
+  // Nascondi leggio durante il turno AI
+  if (state.mode.startsWith("ai_") && state.turn === 1) {
+    rackEl.innerHTML = `<div style="opacity:0.75; font-size:0.9rem;">Il Computer sta pensando...</div>`;
+    return;
+  }
+
+  activePlayer.rack.forEach((tile, idx) => {
+    const tEl = createTileElement(tile, idx === state.selectedRackIdx ? "selected" : "");
+    tEl.draggable = isMyTurn();
+    tEl.addEventListener("dragstart", (e) => {
+      if (!isMyTurn()) { e.preventDefault(); return; }
+      e.dataTransfer.setData("text/plain", idx.toString());
+      state.selectedRackIdx = idx;
+    });
+    tEl.addEventListener("click", () => {
+      if (!isMyTurn()) return;
+      state.selectedRackIdx = (state.selectedRackIdx === idx) ? null : idx;
+      renderRack();
+    });
+    rackEl.appendChild(tEl);
+  });
+}
+
+function renderSidebar() {
+  const list = document.getElementById("playersList");
+  list.innerHTML = "";
+  state.players.forEach((p, idx) => {
+    const row = document.createElement("div");
+    row.className = "player-row" + (idx === state.turn && !state.gameOver ? " active" : "");
+    row.innerHTML = `
+      <div class="player-name">${idx === state.turn && !state.gameOver ? "▶ " : ""}${p.name}</div>
+      <div class="player-score">${p.score}</div>
+    `;
+    list.appendChild(row);
+  });
+
+  document.getElementById("bagCount").textContent = state.bag.length;
+  const badgeMap = {
+    ai_easy: "vs AI (Facile)", ai_med: "vs AI (Medio)",
+    local: "Locale", online_host: "Online (Host)", online_guest: "Online (Ospite)"
+  };
+  document.getElementById("modeBadge").textContent = badgeMap[state.mode] || "";
+
+  const histEl = document.getElementById("historyList");
+  if (state.history.length === 0) {
+    histEl.innerHTML = `<div style="opacity:0.6;">Nessuna mossa ancora.</div>`;
+  } else {
+    histEl.innerHTML = state.history.slice().reverse().map(h => `
+      <div class="history-item">
+        <span><strong>${h.player}</strong>: ${h.words}</span>
+        <span style="color:var(--accent); font-weight:700;">+${h.points}</span>
+      </div>
+    `).join("");
+  }
+}
+
+function updateControls() {
+  const myTurn = isMyTurn();
+  document.getElementById("btnPlay").disabled = !myTurn || state.placedThisTurn.length === 0;
+  document.getElementById("btnRecall").disabled = !myTurn || state.placedThisTurn.length === 0;
+  document.getElementById("btnShuffle").disabled = !myTurn;
+  document.getElementById("btnSwap").disabled = !myTurn || state.bag.length < 7;
+  document.getElementById("btnPass").disabled = !myTurn;
+}
+
+function setStatus(msg) {
+  document.getElementById("statusMsg").textContent = msg;
+}
+
+// ==================== INTERAZIONE TESSERE ====================
+function handleCellClick(r, c) {
+  if (!isMyTurn()) return;
+  if (state.board[r][c]) return;
+  if (state.selectedRackIdx !== null) {
+    placeTileFromRack(state.selectedRackIdx, r, c);
+  }
+}
+
+function placeTileFromRack(rackIdx, r, c) {
+  if (state.board[r][c]) return;
+  const player = state.players[state.turn];
+  const tile = player.rack[rackIdx];
+  if (!tile) return;
+
+  const finalize = (chosenLetter) => {
+    player.rack.splice(rackIdx, 1);
+    const placed = {
+      letter: chosenLetter,
+      points: tile.points,
+      isJoker: tile.isJoker,
+      locked: false
+    };
+    state.board[r][c] = placed;
+    state.placedThisTurn.push({ r, c, tile: placed });
+    state.selectedRackIdx = null;
+    renderAll();
+  };
+
+  if (tile.isJoker) {
+    openJokerModal((letter) => finalize(letter));
+  } else {
+    finalize(tile.letter);
+  }
+}
+
+function recallSingleTile(r, c) {
+  const idx = state.placedThisTurn.findIndex(p => p.r === r && p.c === c);
+  if (idx === -1) return;
+  const [removed] = state.placedThisTurn.splice(idx, 1);
+  state.board[r][c] = null;
+  state.players[state.turn].rack.push({
+    letter: removed.tile.isJoker ? "?" : removed.tile.letter,
+    points: removed.tile.points,
+    isJoker: removed.tile.isJoker
+  });
+  renderAll();
+}
+
+function recallAllTiles() {
+  const player = state.players[state.turn];
+  state.placedThisTurn.forEach(({ r, c, tile }) => {
+    state.board[r][c] = null;
+    player.rack.push({
+      letter: tile.isJoker ? "?" : tile.letter,
+      points: tile.points,
+      isJoker: tile.isJoker
+    });
+  });
+  state.placedThisTurn = [];
+  state.selectedRackIdx = null;
+  renderAll();
+}
+
+function shuffleRack() {
+  const rack = state.players[state.turn].rack;
+  for (let i = rack.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [rack[i], rack[j]] = [rack[j], rack[i]];
+  }
+  state.selectedRackIdx = null;
+  renderRack();
+}
+
+// ==================== VALIDAZIONE E PUNTEGGIO ====================
+function evaluateMove(placed, board, checkDict) {
+  if (placed.length === 0) return { valid: false, error: "Posiziona almeno una tessera." };
+
+  const rows = placed.map(p => p.r);
+  const cols = placed.map(p => p.c);
+  const sameRow = rows.every(r => r === rows[0]);
+  const sameCol = cols.every(c => c === cols[0]);
+  if (!sameRow && !sameCol) return { valid: false, error: "Le tessere devono essere sulla stessa riga o colonna." };
+
+  const isHorizontal = sameRow;
+  const placedSet = new Set(placed.map(p => `${p.r},${p.c}`));
+
+  // Verifica continuità
+  if (isHorizontal) {
+    const r = rows[0];
+    const minC = Math.min(...cols), maxC = Math.max(...cols);
+    for (let c = minC; c <= maxC; c++) {
+      if (!board[r][c]) return { valid: false, error: "La parola non può avere spazi vuoti in mezzo." };
+    }
+  } else {
+    const c = cols[0];
+    const minR = Math.min(...rows), maxR = Math.max(...rows);
+    for (let r = minR; r <= maxR; r++) {
+      if (!board[r][c]) return { valid: false, error: "La parola non può avere spazi vuoti in mezzo." };
+    }
+  }
+
+  // Prima mossa: deve coprire 7,7
+  if (state.isFirstMove) {
+    if (!placedSet.has("7,7")) {
+      return { valid: false, error: "La prima parola deve passare per la stella centrale (★)." };
+    }
+  } else {
+    // Deve toccare almeno una tessera già bloccata
+    let touchesLocked = false;
+    for (const p of placed) {
+      const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+      for (const [dr, dc] of dirs) {
+        const nr = p.r + dr, nc = p.c + dc;
+        if (nr >= 0 && nr < BOARD_SIZE && nc >= 0 && nc < BOARD_SIZE) {
+          if (board[nr][nc] && board[nr][nc].locked) touchesLocked = true;
+        }
+      }
+    }
+    if (!touchesLocked) return { valid: false, error: "La nuova parola deve collegarsi a una tessera esistente." };
+  }
+
+  // Raccogli tutte le parole formate
+  const words = [];
+  const collectWord = (r, c, dr, dc) => {
+    while (r - dr >= 0 && r - dr < BOARD_SIZE && c - dc >= 0 && c - dc < BOARD_SIZE && board[r - dr][c - dc]) {
+      r -= dr; c -= dc;
+    }
+    let word = "";
+    let wordScore = 0;
+    let wordMult = 1;
+    let cells = [];
+    while (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE && board[r][c]) {
+      const t = board[r][c];
+      word += t.letter;
+      let lp = t.points;
+      if (placedSet.has(`${r},${c}`)) {
+        const b = BONUS_MAP[`${r},${c}`];
+        if (b === "dl") lp *= 2;
+        else if (b === "tl") lp *= 3;
+        else if (b === "dw" || b === "center") wordMult *= 2;
+        else if (b === "tw") wordMult *= 3;
+      }
+      wordScore += lp;
+      cells.push(`${r},${c}`);
+      r += dr; c += dc;
+    }
+    if (word.length > 1) return { word, score: wordScore * wordMult, key: cells.join("|") };
+    return null;
+  };
+
+  const seenKeys = new Set();
+  for (const p of placed) {
+    const h = collectWord(p.r, p.c, 0, 1);
+    if (h && !seenKeys.has(h.key)) { seenKeys.add(h.key); words.push(h); }
+    const v = collectWord(p.r, p.c, 1, 0);
+    if (v && !seenKeys.has(v.key)) { seenKeys.add(v.key); words.push(v); }
+  }
+
+  if (words.length === 0) return { valid: false, error: "Devi formare una parola di almeno 2 lettere." };
+
+  if (checkDict) {
+    for (const w of words) {
+      if (!IT_WORDS.has(w.word)) {
+        return { valid: false, error: `La parola "${w.word}" non è nel dizionario integrato (puoi disattivare la verifica a destra).` };
+      }
+    }
+  }
+
+  let totalScore = words.reduce((s, w) => s + w.score, 0);
+  const scarabeoBonus = placed.length === RACK_SIZE;
+  if (scarabeoBonus) totalScore += 50;
+
+  return {
+    valid: true,
+    words,
+    totalScore,
+    scarabeoBonus
+  };
+}
+
+function playMove() {
+  const checkDict = document.getElementById("strictDict").checked;
+  const res = evaluateMove(state.placedThisTurn, state.board, checkDict);
+  if (!res.valid) {
+    setStatus(res.error);
+    return;
+  }
+
+  const player = state.players[state.turn];
+  state.placedThisTurn.forEach(({ r, c }) => { state.board[r][c].locked = true; });
+  player.score += res.totalScore;
+  state.isFirstMove = false;
+  state.passStreak = 0;
+
+  const wordsText = res.words.map(w => w.word).join(", ");
+  state.history.push({ player: player.name, words: wordsText, points: res.totalScore });
+
+  drawTiles(player, RACK_SIZE - player.rack.length);
+  const bonusMsg = res.scarabeoBonus ? " 🎉 SCARABEO (+50)!" : "";
+  setStatus(`${player.name} ha giocato ${wordsText} (+${res.totalScore} punti)${bonusMsg}`);
+
+  state.placedThisTurn = [];
+  state.selectedRackIdx = null;
+
+  if (player.rack.length === 0 && state.bag.length === 0) {
+    endGame();
+    return;
+  }
+
+  nextTurn();
+}
+
+function passTurn() {
+  if (state.placedThisTurn.length > 0) recallAllTiles();
+  const player = state.players[state.turn];
+  state.passStreak++;
+  state.history.push({ player: player.name, words: "Passo", points: 0 });
+  setStatus(`${player.name} ha passato il turno.`);
+  if (state.passStreak >= 4) {
+    endGame();
+    return;
+  }
+  nextTurn();
+}
+
+function nextTurn() {
+  state.turn = (state.turn + 1) % 2;
+  renderAll();
+
+  if (state.mode.startsWith("online_") && conn && conn.open) {
+    sendOnlineState("MOVE");
+  }
+
+  if (state.gameOver) return;
+
+  if (state.mode === "local") {
+    document.getElementById("privacyTitle").textContent = `Turno di ${state.players[state.turn].name}`;
+    document.getElementById("privacyModal").classList.add("open");
+  } else if (state.mode.startsWith("ai_") && state.turn === 1) {
+    setTimeout(aiPlay, 700);
+  }
+}
+
+function endGame() {
+  state.gameOver = true;
+  // Sottrai punteggio tessere rimaste
+  state.players.forEach(p => {
+    const rem = p.rack.reduce((s, t) => s + t.points, 0);
+    p.score = Math.max(0, p.score - rem);
+  });
+  const [p1, p2] = state.players;
+  let winner = "Pareggio!";
+  if (p1.score > p2.score) winner = `Vince ${p1.name}!`;
+  else if (p2.score > p1.score) winner = `Vince ${p2.name}!`;
+  setStatus(`Partita terminata! ${winner} (${p1.score} - ${p2.score})`);
+  renderAll();
+  if (state.mode.startsWith("online_") && conn && conn.open) sendOnlineState("END");
+}
+
+// ==================== AI (COMPUTER) ====================
+function aiPlay() {
+  if (state.gameOver) return;
+  const ai = state.players[1];
+  const isMed = state.mode === "ai_med";
+
+  // Trova le parole del dizionario costruibili con le lettere del leggio
+  const canBuild = (word, rack, extraLetter = null) => {
+    const counts = {};
+    let jokers = 0;
+    rack.forEach(t => {
+      if (t.isJoker) jokers++;
+      else counts[t.letter] = (counts[t.letter] || 0) + 1;
+    });
+    if (extraLetter) counts[extraLetter] = (counts[extraLetter] || 0) + 1;
+
+    const used = [];
+    for (const ch of word) {
+      if (counts[ch] > 0) {
+        counts[ch]--;
+        used.push({ ch, isJoker: false });
+      } else if (jokers > 0) {
+        jokers--;
+        used.push({ ch, isJoker: true });
+      } else {
+        return null;
+      }
+    }
+    return used;
+  };
+
+  let bestMove = null;
+  const wordList = Array.from(IT_WORDS).filter(w => w.length >= 2 && w.length <= 7);
+
+  const tryPlaceWord = (word, startR, startC, dr, dc) => {
+    const placed = [];
+    const rackCopy = ai.rack.map(t => ({ ...t }));
+    for (let i = 0; i < word.length; i++) {
+      const r = startR + dr * i;
+      const c = startC + dc * i;
+      if (r < 0 || r >= BOARD_SIZE || c < 0 || c >= BOARD_SIZE) return null;
+      const ch = word[i];
+      const existing = state.board[r][c];
+      if (existing) {
+        if (existing.letter !== ch) return null;
+      } else {
+        let rIdx = rackCopy.findIndex(t => !t.isJoker && t.letter === ch);
+        if (rIdx === -1) rIdx = rackCopy.findIndex(t => t.isJoker);
+        if (rIdx === -1) return null;
+        const [t] = rackCopy.splice(rIdx, 1);
+        placed.push({ r, c, tile: { letter: ch, points: t.points, isJoker: t.isJoker, locked: false } });
+      }
+    }
+    if (placed.length === 0) return null;
+
+    // Simula sul tabellone
+    placed.forEach(p => state.board[p.r][p.c] = p.tile);
+    const res = evaluateMove(placed, state.board, true);
+    placed.forEach(p => state.board[p.r][p.c] = null);
+
+    if (res.valid) return { placed, res, remainingRack: rackCopy };
+    return null;
+  };
+
+  if (state.isFirstMove) {
+    for (const w of wordList) {
+      if (!canBuild(w, ai.rack)) continue;
+      const startC = 7 - Math.floor(w.length / 2);
+      const m = tryPlaceWord(w, 7, startC, 0, 1);
+      if (m && (!bestMove || (isMed && m.res.totalScore > bestMove.res.totalScore))) {
+        bestMove = m;
+        if (!isMed && Math.random() < 0.35) break;
+      }
+    }
+  } else {
+    // Cerca punti di ancoraggio sul tabellone
+    const anchors = [];
+    for (let r = 0; r < BOARD_SIZE; r++) {
+      for (let c = 0; c < BOARD_SIZE; c++) {
+        if (state.board[r][c] && state.board[r][c].locked) {
+          anchors.push({ r, c, ch: state.board[r][c].letter });
+        }
+      }
+    }
+    // Mescola per varietà
+    anchors.sort(() => Math.random() - 0.5);
+    const maxAnchors = isMed ? 18 : 8;
+    for (let i = 0; i < Math.min(anchors.length, maxAnchors); i++) {
+      const anc = anchors[i];
+      for (const w of wordList) {
+        const pos = w.indexOf(anc.ch);
+        if (pos === -1) continue;
+        if (!canBuild(w, ai.rack, anc.ch)) continue;
+        for (const [dr, dc] of [[0,1],[1,0]]) {
+          const m = tryPlaceWord(w, anc.r - dr * pos, anc.c - dc * pos, dr, dc);
+          if (m && (!bestMove || (isMed && m.res.totalScore > bestMove.res.totalScore))) {
+            bestMove = m;
+            if (!isMed) break;
+          }
+        }
+        if (bestMove && !isMed) break;
+      }
+      if (bestMove && !isMed) break;
+    }
+  }
+
+  if (bestMove) {
+    bestMove.placed.forEach(p => {
+      p.tile.locked = true;
+      state.board[p.r][p.c] = p.tile;
+    });
+    ai.rack = bestMove.remainingRack;
+    ai.score += bestMove.res.totalScore;
+    state.isFirstMove = false;
+    state.passStreak = 0;
+    const wordsText = bestMove.res.words.map(w => w.word).join(", ");
+    state.history.push({ player: ai.name, words: wordsText, points: bestMove.res.totalScore });
+    drawTiles(ai, RACK_SIZE - ai.rack.length);
+    setStatus(`Computer ha giocato ${wordsText} (+${bestMove.res.totalScore} punti)`);
+    if (ai.rack.length === 0 && state.bag.length === 0) {
+      endGame();
+      return;
+    }
+    nextTurn();
+  } else {
+    // Passa il turno
+    state.passStreak++;
+    state.history.push({ player: ai.name, words: "Passo", points: 0 });
+    setStatus("Il Computer ha passato il turno.");
+    if (state.passStreak >= 4) { endGame(); return; }
+    nextTurn();
+  }
+}
+
+// ==================== ONLINE P2P (PEERJS) ====================
+function setupPeerHandlers(connection, isHost) {
+  conn = connection;
+  conn.on("open", () => {
+    document.getElementById("onlineStatus").textContent = "Connesso! Partita in avvio...";
+    setTimeout(() => {
+      document.getElementById("onlineModal").classList.remove("open");
+      if (isHost) {
+        initGame("online_host");
+      }
+    }, 500);
+  });
+  conn.on("data", (data) => {
+    if (data && data.type === "STATE") {
+      state.board = data.payload.board;
+      state.bag = data.payload.bag;
+      state.players = data.payload.players;
+      state.turn = data.payload.turn;
+      state.history = data.payload.history;
+      state.passStreak = data.payload.passStreak;
+      state.gameOver = data.payload.gameOver;
+      state.isFirstMove = data.payload.isFirstMove;
+      state.placedThisTurn = [];
+      state.selectedRackIdx = null;
+      if (data.event === "SYNC_START") {
+        state.mode = "online_guest";
+        myPlayerIndex = 1;
+        setStatus("Partita iniziata! Attendi la mossa dell'Host.");
+      } else if (data.event === "END") {
+        setStatus("Partita terminata!");
+      } else {
+        setStatus(isMyTurn() ? "Tocca a te!" : "Turno dell'avversario...");
+      }
+      renderAll();
+    }
+  });
+  conn.on("close", () => {
+    setStatus("Connessione con l'avversario interrotta.");
+  });
+}
+
+function sendOnlineState(event) {
+  if (!conn || !conn.open) return;
+  conn.send({
+    type: "STATE",
+    event,
+    payload: {
+      board: state.board,
+      bag: state.bag,
+      players: state.players,
+      turn: state.turn,
+      history: state.history,
+      passStreak: state.passStreak,
+      gameOver: state.gameOver,
+      isFirstMove: state.isFirstMove
+    }
+  });
+}
+
+// ==================== MODALI E EVENTI UI ====================
+function openJokerModal(callback) {
+  pendingJokerCallback = callback;
+  const grid = document.getElementById("alphaGrid");
+  grid.innerHTML = "";
+  const letters = "ABCDEFGHILMNOPQRSTUVZ";
+  for (const ch of letters) {
+    const b = document.createElement("button");
+    b.className = "alpha-btn";
+    b.textContent = ch;
+    b.onclick = () => {
+      document.getElementById("jokerModal").classList.remove("open");
+      if (pendingJokerCallback) pendingJokerCallback(ch);
+    };
+    grid.appendChild(b);
+  }
+  document.getElementById("jokerModal").classList.add("open");
+}
+
+function openSwapModal() {
+  if (state.placedThisTurn.length > 0) recallAllTiles();
+  swapSelected.clear();
+  const rack = document.getElementById("swapRack");
+  rack.innerHTML = "";
+  state.players[state.turn].rack.forEach((t, idx) => {
+    const el = createTileElement(t);
+    el.onclick = () => {
+      if (swapSelected.has(idx)) {
+        swapSelected.delete(idx);
+        el.classList.remove("selected");
+      } else {
+        swapSelected.add(idx);
+        el.classList.add("selected");
+      }
+    };
+    rack.appendChild(el);
+  });
+  document.getElementById("swapModal").classList.add("open");
+}
+
+function confirmSwap() {
+  if (swapSelected.size === 0) {
+    document.getElementById("swapModal").classList.remove("open");
+    return;
+  }
+  const player = state.players[state.turn];
+  const indices = Array.from(swapSelected).sort((a, b) => b - a);
+  const returned = [];
+  indices.forEach(i => returned.push(...player.rack.splice(i, 1)));
+  drawTiles(player, returned.length);
+  returned.forEach(t => state.bag.push(t));
+  // Mescola sacchetto
+  for (let i = state.bag.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [state.bag[i], state.bag[j]] = [state.bag[j], state.bag[i]];
+  }
+  document.getElementById("swapModal").classList.remove("open");
+  state.history.push({ player: player.name, words: `Cambio (${returned.length})`, points: 0 });
+  setStatus(`${player.name} ha cambiato ${returned.length} tessere.`);
+  nextTurn();
+}
+
+// Binding pulsanti
+document.getElementById("btnPlay").onclick = playMove;
+document.getElementById("btnRecall").onclick = recallAllTiles;
+document.getElementById("btnShuffle").onclick = shuffleRack;
+document.getElementById("btnSwap").onclick = openSwapModal;
+document.getElementById("btnPass").onclick = passTurn;
+
+document.getElementById("btnCancelSwap").onclick = () => document.getElementById("swapModal").classList.remove("open");
+document.getElementById("btnConfirmSwap").onclick = confirmSwap;
+document.getElementById("btnRevealTurn").onclick = () => document.getElementById("privacyModal").classList.remove("open");
+
+document.getElementById("btnNewGame").onclick = () => document.getElementById("startModal").classList.add("open");
+document.getElementById("btnOnline").onclick = () => document.getElementById("onlineModal").classList.add("open");
+document.getElementById("btnRules").onclick = () => document.getElementById("rulesModal").classList.add("open");
+document.getElementById("btnCloseRules").onclick = () => document.getElementById("rulesModal").classList.remove("open");
+document.getElementById("btnCloseOnline").onclick = () => document.getElementById("onlineModal").classList.remove("open");
+
+document.getElementById("startAI_Easy").onclick = () => {
+  document.getElementById("startModal").classList.remove("open");
+  initGame("ai_easy");
+};
+document.getElementById("startAI_Med").onclick = () => {
+  document.getElementById("startModal").classList.remove("open");
+  initGame("ai_med");
+};
+document.getElementById("startLocal").onclick = () => {
+  document.getElementById("startModal").classList.remove("open");
+  initGame("local");
+};
+document.getElementById("startOnlineOpen").onclick = () => {
+  document.getElementById("startModal").classList.remove("open");
+  document.getElementById("onlineModal").classList.add("open");
+};
+
+document.getElementById("btnCreateRoom").onclick = () => {
+  if (typeof Peer === "undefined") {
+    document.getElementById("onlineStatus").textContent = "PeerJS non disponibile. Controlla la connessione internet.";
+    return;
+  }
+  const statusEl = document.getElementById("onlineStatus");
+  statusEl.textContent = "Creazione stanza...";
+  if (peer) peer.destroy();
+  const code = "SCAR-" + Math.random().toString(36).substring(2, 7).toUpperCase();
+  peer = new Peer(code);
+  peer.on("open", (id) => {
+    document.getElementById("roomInfo").style.display = "block";
+    document.getElementById("roomCodeDisplay").textContent = id;
+    statusEl.textContent = "Stanza pronta! In attesa dell'avversario.";
+  });
+  peer.on("connection", (c) => setupPeerHandlers(c, true));
+  peer.on("error", (err) => {
+    statusEl.textContent = "Errore di connessione: " + err.type;
+  });
+};
+
+document.getElementById("btnJoinRoom").onclick = () => {
+  if (typeof Peer === "undefined") {
+    document.getElementById("onlineStatus").textContent = "PeerJS non disponibile. Controlla la connessione internet.";
+    return;
+  }
+  const code = document.getElementById("joinCodeInput").value.trim().toUpperCase();
+  if (!code) {
+    document.getElementById("onlineStatus").textContent = "Inserisci un codice stanza valido.";
+    return;
+  }
+  const statusEl = document.getElementById("onlineStatus");
+  statusEl.textContent = "Connessione in corso...";
+  if (peer) peer.destroy();
+  peer = new Peer();
+  peer.on("open", () => {
+    const c = peer.connect(code);
+    setupPeerHandlers(c, false);
+  });
+  peer.on("error", (err) => {
+    statusEl.textContent = "Impossibile connettersi: " + err.type;
+  });
+};
+
+// Avvio iniziale silenzioso per mostrare il tabellone sotto la modale
+initGame("ai_easy");
+</script>
+</body>
+</html>
