@@ -69,6 +69,7 @@
     display: flex;
     gap: 8px;
     flex-wrap: wrap;
+    align-items: center;
   }
 
   button {
@@ -89,6 +90,7 @@
   .btn-secondary:hover:not(:disabled) { background: rgba(255,255,255,0.22); }
   .btn-danger { background: #a93226; color: #fff; }
   .btn-success { background: #27ae60; color: #fff; }
+  .btn-audio-on { background: rgba(39, 174, 96, 0.35); color: #dff9ea; border: 1px solid #27ae60; }
 
   .game-container {
     width: 100%;
@@ -192,6 +194,37 @@
     flex-direction: column;
     gap: 8px;
     box-shadow: 0 6px 14px rgba(0,0,0,0.4);
+  }
+
+  /* Barra Anteprima Punteggio */
+  .score-preview {
+    display: none;
+    justify-content: space-between;
+    align-items: center;
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(0,0,0,0.35);
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .score-preview.show { display: flex; }
+  .score-preview.valid {
+    background: rgba(39, 174, 96, 0.25);
+    border-color: #2ecc71;
+    color: #d5f5e3;
+  }
+  .score-preview.invalid {
+    background: rgba(192, 57, 43, 0.28);
+    border-color: #e74c3c;
+    color: #fadbd8;
+  }
+  .preview-pts {
+    font-size: 1.05rem;
+    color: var(--accent);
+    white-space: nowrap;
   }
 
   .rack { display: flex; justify-content: center; gap: 6px; min-height: 54px; align-items: center; }
@@ -323,6 +356,8 @@
 <header>
   <div class="logo">🐞 SCARABEO</div>
   <div class="header-actions">
+    <button class="btn-secondary" id="btnMusic" title="Attiva/Disattiva musica di sottofondo">🎵 Musica: Off</button>
+    <button class="btn-secondary" id="btnSfx" title="Attiva/Disattiva effetti sonori">🔔 Suoni: On</button>
     <button class="btn-secondary" id="btnNewGame">Nuova Partita</button>
     <button class="btn-secondary" id="btnOnline">Online P2P</button>
     <button class="btn-secondary" id="btnRules">Regole</button>
@@ -334,6 +369,10 @@
     <div class="board" id="board"></div>
 
     <div class="rack-area">
+      <div class="score-preview" id="scorePreview">
+        <span id="previewText">Anteprima mossa</span>
+        <span class="preview-pts" id="previewPts">0 pt</span>
+      </div>
       <div class="rack" id="rack"></div>
       <div class="controls">
         <button class="btn-success" id="btnPlay">Gioca Parola</button>
@@ -478,6 +517,106 @@
 </div>
 
 <script>
+// ==================== AUDIO (WEB AUDIO API) ====================
+let audioCtx = null;
+let musicEnabled = false;
+let sfxEnabled = true;
+let musicTimer = null;
+let chordStep = 0;
+
+function ensureAudioCtx() {
+  if (!audioCtx) {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    audioCtx = new AudioContextClass();
+  }
+  if (audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
+  }
+  return audioCtx;
+}
+
+// Melodia di sottofondo morbida (accordi caldi style lo-fi/acustico)
+const AMBIENT_CHORDS = [
+  [261.63, 329.63, 392.00, 493.88], // Cmaj7
+  [220.00, 261.63, 329.63, 392.00], // Am7
+  [174.61, 220.00, 261.63, 329.63], // Fmaj7
+  [196.00, 246.94, 293.66, 392.00]  // G6
+];
+
+function playAmbientChord() {
+  if (!musicEnabled) return;
+  const ctx = ensureAudioCtx();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const chord = AMBIENT_CHORDS[chordStep % AMBIENT_CHORDS.length];
+  chordStep++;
+
+  chord.forEach((freq, idx) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = idx === 0 ? "triangle" : "sine";
+    osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+
+    gain.gain.setValueAtTime(0.0001, now + idx * 0.08);
+    gain.gain.exponentialRampToValueAtTime(0.018, now + idx * 0.08 + 0.6);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.8);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now + idx * 0.08);
+    osc.stop(now + 3.9);
+  });
+}
+
+function toggleMusic() {
+  musicEnabled = !musicEnabled;
+  const btn = document.getElementById("btnMusic");
+  if (musicEnabled) {
+    ensureAudioCtx();
+    btn.textContent = "🎵 Musica: On";
+    btn.classList.add("btn-audio-on");
+    playAmbientChord();
+    musicTimer = setInterval(playAmbientChord, 3800);
+  } else {
+    btn.textContent = "🎵 Musica: Off";
+    btn.classList.remove("btn-audio-on");
+    if (musicTimer) { clearInterval(musicTimer); musicTimer = null; }
+  }
+}
+
+function toggleSfx() {
+  sfxEnabled = !sfxEnabled;
+  const btn = document.getElementById("btnSfx");
+  btn.textContent = sfxEnabled ? "🔔 Suoni: On" : "🔕 Suoni: Off";
+}
+
+// Breve suono quando tocca all'altro giocatore
+function playTurnChime() {
+  if (!sfxEnabled) return;
+  const ctx = ensureAudioCtx();
+  if (!ctx) return;
+
+  const now = ctx.currentTime;
+  const notes = [523.25, 659.25]; // Do5 -> Mi5 breve e piacevole
+  notes.forEach((freq, i) => {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(freq, now + i * 0.09);
+
+    gain.gain.setValueAtTime(0.0001, now + i * 0.09);
+    gain.gain.exponentialRampToValueAtTime(0.08, now + i * 0.09 + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + 0.25);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now + i * 0.09);
+    osc.stop(now + i * 0.09 + 0.28);
+  });
+}
+
 // ==================== CONFIGURAZIONE ====================
 const BOARD_SIZE = 15;
 const RACK_SIZE = 7;
@@ -506,7 +645,7 @@ const BONUS_MAP = {
   "7,7":"center"
 };
 
-// Dizionario vuoto: viene popolato esclusivamente dal file esterno dizionario_it.txt
+const PROVINCE_SIGLE = new Set(["AG", "AL", "AN", "AO", "AP", "AQ", "AR", "AT", "AV", "BA", "BG", "BI", "BL", "BN", "BO", "BR", "BS", "BT", "BZ", "CA", "CB", "CE", "CH", "CL", "CN", "CO", "CR", "CS", "CT", "CZ", "EN", "FC", "FE", "FG", "FI", "FM", "FR", "GE", "GO", "GR", "IM", "IS", "KR", "LC", "LE", "LI", "LO", "LT", "LU", "MB", "MC", "ME", "MI", "MN", "MO", "MS", "MT", "NA", "NO", "NU", "OR", "PA", "PC", "PD", "PE", "PG", "PI", "PN", "PO", "PR", "PT", "PU", "PV", "PZ", "RA", "RC", "RE", "RG", "RI", "RM", "RN", "RO", "SA", "SI", "SO", "SP", "SR", "SS", "SU", "SV", "TA", "TE", "TN", "TO", "TP", "TR", "TS", "TV", "UD", "VA", "VB", "VC", "VE", "VI", "VR", "VT", "VV"]);
 const IT_WORDS = new Set();
 let AI_WORD_LIST = [];
 
@@ -595,6 +734,7 @@ function renderAll() {
   renderBoard();
   renderRack();
   renderSidebar();
+  updateScorePreview();
   updateControls();
 }
 
@@ -721,6 +861,32 @@ function renderSidebar() {
         <span style="color:var(--accent); font-weight:700;">+${h.points}</span>
       </div>
     `).join("");
+  }
+}
+
+function updateScorePreview() {
+  const box = document.getElementById("scorePreview");
+  const textEl = document.getElementById("previewText");
+  const ptsEl = document.getElementById("previewPts");
+
+  if (!isMyTurn() || state.placedThisTurn.length === 0) {
+    box.className = "score-preview";
+    return;
+  }
+
+  const checkDict = document.getElementById("strictDict").checked;
+  const res = evaluateMove(state.placedThisTurn, state.board, checkDict);
+
+  if (res.valid) {
+    const wordsText = res.words.map(w => `${w.word} (${w.score})`).join(" + ");
+    const bonus = res.scarabeoBonus ? " + SCARABEO (50)" : "";
+    box.className = "score-preview show valid";
+    textEl.textContent = `Anteprima: ${wordsText}${bonus}`;
+    ptsEl.textContent = `+${res.totalScore} pt`;
+  } else {
+    box.className = "score-preview show invalid";
+    textEl.textContent = res.error;
+    ptsEl.textContent = "—";
   }
 }
 
@@ -900,7 +1066,7 @@ function evaluateMove(placed, board, checkDict) {
     }
     for (const w of words) {
       const normWord = normalizeDictWord(w.word);
-      if (!IT_WORDS.has(w.word) && !IT_WORDS.has(normWord)) {
+      if (!IT_WORDS.has(w.word) && !IT_WORDS.has(normWord) && !PROVINCE_SIGLE.has(normWord)) {
         return { valid: false, error: `La parola "${w.word}" non è nel dizionario caricato.` };
       }
     }
@@ -957,6 +1123,7 @@ function passTurn() {
 
 function nextTurn() {
   state.turn = (state.turn + 1) % 2;
+  playTurnChime();
   renderAll();
 
   if (state.mode.startsWith("online_") && conn && conn.open) {
@@ -1143,6 +1310,7 @@ function setupPeerHandlers(connection, isHost) {
       } else if (data.event === "END") {
         setStatus("Partita terminata!");
       } else {
+        playTurnChime();
         setStatus(isMyTurn() ? "Tocca a te!" : "Turno dell'avversario...");
       }
       renderAll();
@@ -1223,6 +1391,10 @@ function confirmSwap() {
   setStatus(`${player.name} ha cambiato ${returned.length} tessere.`);
   nextTurn();
 }
+
+document.getElementById("btnMusic").onclick = toggleMusic;
+document.getElementById("btnSfx").onclick = toggleSfx;
+document.getElementById("strictDict").addEventListener("change", updateScorePreview);
 
 document.getElementById("btnPlay").onclick = playMove;
 document.getElementById("btnRecall").onclick = recallAllTiles;
@@ -1312,17 +1484,20 @@ function ingestDictionaryText(text, sourceLabel) {
     }
   }
 
-  // Costruisce un pool casuale veloce (max 4000 parole) per non rallentare l'AI
   for (let i = candidatesForAI.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [candidatesForAI[i], candidatesForAI[j]] = [candidatesForAI[j], candidatesForAI[i]];
   }
   AI_WORD_LIST = candidatesForAI.slice(0, 4000);
 
-  updateDictStatus(`${sourceLabel}: ${IT_WORDS.size.toLocaleString("it-IT")} parole`);
+  PROVINCE_SIGLE.forEach(sigla => {
+    IT_WORDS.add(sigla);
+    candidatesForAI.push(sigla);
+  });
+  updateDictStatus(`${sourceLabel}: ${IT_WORDS.size.toLocaleString("it-IT")} parole (incl. sigle province)`);
+  updateScorePreview();
 }
 
-// Caricamento automatico di ./dizionario_it.txt dal repository
 fetch("./dizionario_it.txt")
   .then(res => {
     if (!res.ok) throw new Error("File non trovato");
@@ -1330,11 +1505,11 @@ fetch("./dizionario_it.txt")
   })
   .then(text => ingestDictionaryText(text, "Dizionario"))
   .catch(() => {
-    updateDictStatus("dizionario_it.txt non trovato! Carica un .txt.", true);
+    PROVINCE_SIGLE.forEach(sigla => IT_WORDS.add(sigla));
+    updateDictStatus("dizionario_it.txt non trovato (attive solo sigle province).", true);
     setStatus("Attenzione: file dizionario_it.txt non trovato. Caricalo nel repo GitHub o usa 'Carica dizionario (.txt)' a destra.");
   });
 
-// Caricamento manuale dal dispositivo
 document.getElementById("dictFileInput").addEventListener("change", (e) => {
   const file = e.target.files[0];
   if (!file) return;
