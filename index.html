@@ -501,6 +501,14 @@
         🧠 Contro Computer (Medio)
         <small>Cerca parole più lunghe e caselle bonus</small>
       </button>
+      <button class="mode-btn" id="startAI_Hard">
+        🔥 Contro Computer (Difficile)
+        <small>Analizza più incroci, incroci multipli e moltiplicatori</small>
+      </button>
+      <button class="mode-btn" id="startAI_God">
+        ⚡ Contro Computer (Divinità)
+        <small>Ricerca quasi esaustiva, Scarabei e punteggi massimi</small>
+      </button>
       <button class="mode-btn" id="startLocal">
         👥 Locale (Passa e Gioca)
         <small>Due giocatori sullo stesso dispositivo con schermo di copertura</small>
@@ -509,6 +517,19 @@
         🌐 Multigiocatore Online (P2P)
         <small>Gioca con un amico tramite codice stanza (PeerJS)</small>
       </button>
+    </div>
+  </div>
+</div>
+
+
+<!-- Modale Riprendi Partita in Sospeso -->
+<div class="modal-backdrop" id="resumeModal">
+  <div class="modal">
+    <h2>Partita in Sospeso</h2>
+    <p id="resumeSummary">Hai una partita non terminata. Vuoi riprenderla da dove l'avevi lasciata?</p>
+    <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
+      <button class="btn-secondary" id="btnDiscardSaved">Nuova partita</button>
+      <button class="btn-success" id="btnResumeGame">Riprendi partita</button>
     </div>
   </div>
 </div>
@@ -824,6 +845,69 @@ function initGame(mode, playerNames = null) {
   }
 }
 
+const SAVE_GAME_KEY = "scarabeo_saved_game_v1";
+
+function saveGameState() {
+  if (state.mode.startsWith("online_")) return;
+  try {
+    const payload = {
+      savedAt: Date.now(),
+      state: {
+        board: state.board,
+        bag: state.bag,
+        players: state.players,
+        turn: state.turn,
+        mode: state.mode,
+        history: state.history,
+        passStreak: state.passStreak,
+        gameOver: state.gameOver,
+        isFirstMove: state.isFirstMove
+      }
+    };
+    localStorage.setItem(SAVE_GAME_KEY, JSON.stringify(payload));
+  } catch (e) {}
+}
+
+function clearSavedGame() {
+  try { localStorage.removeItem(SAVE_GAME_KEY); } catch (e) {}
+}
+
+function loadSavedGame() {
+  try {
+    const raw = localStorage.getItem(SAVE_GAME_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.state || parsed.state.gameOver) return null;
+    if (!Array.isArray(parsed.state.board) || parsed.state.board.length !== BOARD_SIZE) return null;
+    return parsed;
+  } catch (e) {
+    return null;
+  }
+}
+
+function resumeSavedGame(saved) {
+  const s = saved.state;
+  state.board = s.board;
+  state.bag = s.bag;
+  state.players = s.players;
+  state.turn = s.turn;
+  state.mode = s.mode;
+  state.placedThisTurn = [];
+  state.selectedRackIdx = null;
+  state.history = s.history || [];
+  state.passStreak = s.passStreak || 0;
+  state.gameOver = false;
+  state.isFirstMove = Boolean(s.isFirstMove);
+
+  renderAll();
+  setStatus(`Partita ripresa! Tocca a ${state.players[state.turn].name}.`);
+  if (state.mode.startsWith("ai_") && state.turn === 1) {
+    setTimeout(aiPlay, 700);
+  }
+}
+
+  saveGameState();
+
 // ==================== RENDERING ====================
 function renderAll() {
   renderBoard();
@@ -942,6 +1026,7 @@ function renderSidebar() {
   document.getElementById("bagCount").textContent = state.bag.length;
   const badgeMap = {
     ai_easy: "vs AI (Facile)", ai_med: "vs AI (Medio)",
+    ai_hard: "vs AI (Difficile)", ai_god: "vs AI (Divinità)",
     local: "Locale", online_host: "Online (Host)", online_guest: "Online (Ospite)"
   };
   document.getElementById("modeBadge").textContent = badgeMap[state.mode] || "";
@@ -1211,6 +1296,7 @@ function playMove() {
     return;
   }
 
+  saveGameState();
   nextTurn();
 }
 
@@ -1221,6 +1307,7 @@ function passTurn() {
   state.history.push({ player: player.name, words: "Passo", points: 0 });
   setStatus(`${player.name} ha passato il turno.`);
   if (state.passStreak >= 4) { endGame(); return; }
+  saveGameState();
   nextTurn();
 }
 
@@ -1253,6 +1340,7 @@ function endGame() {
   let winner = "Pareggio!";
   if (p1.score > p2.score) winner = `Vince ${p1.name}!`;
   else if (p2.score > p1.score) winner = `Vince ${p2.name}!`;
+  clearSavedGame();
   setStatus(`Partita terminata! ${winner} (${p1.score} - ${p2.score})`);
   renderAll();
   if (state.mode.startsWith("online_") && conn && conn.open) sendOnlineState("END");
@@ -1262,7 +1350,10 @@ function endGame() {
 function aiPlay() {
   if (state.gameOver) return;
   const ai = state.players[1];
-  const isMed = state.mode === "ai_med";
+  const diff = state.mode;
+  const isMed = diff === "ai_med";
+  const isHard = diff === "ai_hard";
+  const isGod = diff === "ai_god";
 
   const canBuild = (word, rack, extraLetter = null) => {
     const counts = {};
@@ -1289,7 +1380,28 @@ function aiPlay() {
   };
 
   let bestMove = null;
-  const wordList = AI_WORD_LIST;
+  const basePool = AI_WORD_LIST;
+  const wordList = isGod
+    ? Array.from(IT_WORDS).filter(w => w.length >= 2 && w.length <= 8).slice(0, 14000)
+    : isHard
+      ? basePool.slice(0, 7500)
+      : basePool;
+
+  const scoreCandidate = (m) => {
+    let s = m.res.totalScore;
+    if (isGod) {
+      if (m.placed.length === RACK_SIZE) s += 35;
+      const bonusCells = m.placed.reduce((acc, p) => {
+        const b = BONUS_MAP[`${p.r},${p.c}`];
+        return acc + (b === "tw" ? 18 : b === "dw" ? 10 : b === "tl" ? 8 : b === "dl" ? 4 : 0);
+      }, 0);
+      s += bonusCells;
+      s += m.res.words.length * 6;
+    } else if (isHard) {
+      s += m.res.words.length * 3;
+    }
+    return s;
+  };
 
   const tryPlaceWord = (word, startR, startC, dr, dc) => {
     const placed = [];
@@ -1325,9 +1437,9 @@ function aiPlay() {
       if (!canBuild(w, ai.rack)) continue;
       const startC = 7 - Math.floor(w.length / 2);
       const m = tryPlaceWord(w, 7, startC, 0, 1);
-      if (m && (!bestMove || (isMed && m.res.totalScore > bestMove.res.totalScore))) {
+      if (m && (!bestMove || ((isMed || isHard || isGod) && scoreCandidate(m) > scoreCandidate(bestMove)))) {
         bestMove = m;
-        if (!isMed && Math.random() < 0.35) break;
+        if (diff === "ai_easy" && Math.random() < 0.35) break;
       }
     }
   } else {
@@ -1340,7 +1452,7 @@ function aiPlay() {
       }
     }
     anchors.sort(() => Math.random() - 0.5);
-    const maxAnchors = isMed ? 18 : 8;
+    const maxAnchors = isGod ? 80 : isHard ? 40 : isMed ? 18 : 8;
     for (let i = 0; i < Math.min(anchors.length, maxAnchors); i++) {
       const anc = anchors[i];
       for (const w of wordList) {
@@ -1349,9 +1461,9 @@ function aiPlay() {
         if (!canBuild(w, ai.rack, anc.ch)) continue;
         for (const [dr, dc] of [[0,1],[1,0]]) {
           const m = tryPlaceWord(w, anc.r - dr * pos, anc.c - dc * pos, dr, dc);
-          if (m && (!bestMove || (isMed && m.res.totalScore > bestMove.res.totalScore))) {
+          if (m && (!bestMove || ((isMed || isHard || isGod) && scoreCandidate(m) > scoreCandidate(bestMove)))) {
             bestMove = m;
-            if (!isMed) break;
+            if (diff === "ai_easy") break;
           }
         }
         if (bestMove && !isMed) break;
@@ -1491,6 +1603,7 @@ function confirmSwap() {
   }
   document.getElementById("swapModal").classList.remove("open");
   state.history.push({ player: player.name, words: `Cambio (${returned.length})`, points: 0 });
+  saveGameState();
   setStatus(`${player.name} ha cambiato ${returned.length} tessere.`);
   nextTurn();
 }
@@ -1557,7 +1670,7 @@ async function openWordDefinition(rawWord) {
 window.openWordDefinition = openWordDefinition;
 document.getElementById("btnCloseOnline").onclick = () => document.getElementById("onlineModal").classList.remove("open");
 
-document.getElementById("startAI_Easy").onclick = () => { document.getElementById("startModal").classList.remove("open"); // ==================== INSTALLAZIONE PWA / SMARTPHONE ====================
+// ==================== INSTALLAZIONE PWA / SMARTPHONE ====================
 let deferredInstallPrompt = null;
 
 function isStandaloneApp() {
@@ -1621,10 +1734,41 @@ if ("serviceWorker" in navigator) {
 }
 
 syncInstallUI();
-initGame("ai_easy"); };
+
+// ==================== MODALITÀ E RIPRESA PARTITA ====================
+let pendingSavedGame = null;
+
+document.getElementById("startAI_Easy").onclick = () => { document.getElementById("startModal").classList.remove("open"); initGame("ai_easy"); };
 document.getElementById("startAI_Med").onclick = () => { document.getElementById("startModal").classList.remove("open"); initGame("ai_med"); };
+document.getElementById("startAI_Hard").onclick = () => { document.getElementById("startModal").classList.remove("open"); initGame("ai_hard"); };
+document.getElementById("startAI_God").onclick = () => { document.getElementById("startModal").classList.remove("open"); initGame("ai_god"); };
 document.getElementById("startLocal").onclick = () => { document.getElementById("startModal").classList.remove("open"); initGame("local"); };
 document.getElementById("startOnlineOpen").onclick = () => { document.getElementById("startModal").classList.remove("open"); document.getElementById("onlineModal").classList.add("open"); };
+
+document.getElementById("btnResumeGame").onclick = () => {
+  document.getElementById("resumeModal").classList.remove("open");
+  if (pendingSavedGame) {
+    resumeSavedGame(pendingSavedGame);
+    pendingSavedGame = null;
+  }
+};
+
+document.getElementById("btnDiscardSaved").onclick = () => {
+  clearSavedGame();
+  pendingSavedGame = null;
+  document.getElementById("resumeModal").classList.remove("open");
+  document.getElementById("startModal").classList.add("open");
+};
+
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden" && !state.gameOver) {
+    saveGameState();
+  }
+});
+window.addEventListener("beforeunload", () => {
+  if (!state.gameOver) saveGameState();
+});
+
 
 document.getElementById("btnCreateRoom").onclick = () => {
   if (typeof Peer === "undefined") {
@@ -1730,7 +1874,20 @@ document.getElementById("dictFileInput").addEventListener("change", (e) => {
   reader.readAsText(file, "UTF-8");
 });
 
-initGame("ai_easy");
+pendingSavedGame = loadSavedGame();
+if (pendingSavedGame) {
+  const s = pendingSavedGame.state;
+  const pSummary = (s.players || []).map(p => `${p.name}: ${p.score} pt`).join(" — ");
+  document.getElementById("resumeSummary").textContent =
+    `Hai una partita in sospeso (${badgeMap[s.mode] || s.mode}, ${pSummary}). Vuoi riprenderla?`;
+  document.getElementById("startModal").classList.remove("open");
+  document.getElementById("resumeModal").classList.add("open");
+  initGame(s.mode || "ai_easy");
+  resumeSavedGame(pendingSavedGame);
+  document.getElementById("resumeModal").classList.add("open");
+} else {
+  initGame("ai_easy");
+}
 </script>
 </body>
 </html>
