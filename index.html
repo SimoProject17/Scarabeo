@@ -892,12 +892,14 @@ function saveGameState() {
   try {
     const payload = JSON.stringify({ savedAt: Date.now(), state: snapshotStateForSave() });
     localStorage.setItem(SAVE_GAME_KEY, payload);
+    try { sessionStorage.setItem(SAVE_GAME_KEY, payload); } catch (e) {}
     try { window.name = SAVE_NAME_KEY + ":" + payload; } catch (e) {}
   } catch (e) {}
 }
 
 function clearSavedGame() {
   try { localStorage.removeItem(SAVE_GAME_KEY); } catch (e) {}
+  try { sessionStorage.removeItem(SAVE_GAME_KEY); } catch (e) {}
   try {
     if (window.name && window.name.startsWith(SAVE_NAME_KEY + ":")) window.name = "";
   } catch (e) {}
@@ -906,6 +908,9 @@ function clearSavedGame() {
 function loadSavedGame() {
   try {
     let raw = localStorage.getItem(SAVE_GAME_KEY);
+    if (!raw) {
+      try { raw = sessionStorage.getItem(SAVE_GAME_KEY); } catch (e) {}
+    }
     if (!raw && window.name && window.name.startsWith(SAVE_NAME_KEY + ":")) {
       raw = window.name.slice((SAVE_NAME_KEY + ":").length);
     }
@@ -1172,6 +1177,7 @@ function recallSingleTile(r, c) {
     points: removed.tile.points,
     isJoker: removed.tile.isJoker
   });
+  saveGameState();
   renderAll();
 }
 
@@ -1187,6 +1193,7 @@ function recallAllTiles() {
   });
   state.placedThisTurn = [];
   state.selectedRackIdx = null;
+  saveGameState();
   renderAll();
 }
 
@@ -1348,6 +1355,7 @@ function passTurn() {
 
 function nextTurn() {
   state.turn = (state.turn + 1) % 2;
+  saveGameState();
   playTurnChime();
   renderAll();
 
@@ -1521,12 +1529,14 @@ function aiPlay() {
     drawTiles(ai, RACK_SIZE - ai.rack.length);
     setStatus(`Computer ha giocato ${wordsText} (+${bestMove.res.totalScore} punti)`);
     if (ai.rack.length === 0 && state.bag.length === 0) { endGame(); return; }
+    saveGameState();
     nextTurn();
   } else {
     state.passStreak++;
     state.history.push({ player: ai.name, words: "Passo", points: 0 });
     setStatus("Il Computer ha passato il turno.");
     if (state.passStreak >= 4) { endGame(); return; }
+    saveGameState();
     nextTurn();
   }
 }
