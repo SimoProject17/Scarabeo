@@ -883,7 +883,7 @@ function snapshotStateForSave() {
     history: state.history.slice(),
     passStreak: state.passStreak,
     gameOver: state.gameOver,
-    isFirstMove: state.isFirstMove
+    isFirstMove: boardCopy.some(row => row.some(cell => cell && cell.locked)) ? false : state.isFirstMove
   };
 }
 
@@ -935,8 +935,11 @@ function resumeSavedGame(saved, triggerAiIfNeeded = true) {
   state.selectedRackIdx = null;
   state.history = s.history || [];
   state.passStreak = s.passStreak || 0;
+  const hasLockedTiles = Array.isArray(s.board) && s.board.some(
+    row => Array.isArray(row) && row.some(cell => cell && cell.locked)
+  );
   state.gameOver = false;
-  state.isFirstMove = Boolean(s.isFirstMove);
+  state.isFirstMove = hasLockedTiles ? false : Boolean(s.isFirstMove);
 
   renderAll();
   setStatus(`Partita ripresa! Tocca a ${state.players[state.turn].name}.`);
@@ -1233,7 +1236,10 @@ function evaluateMove(placed, board, checkDict) {
     }
   }
 
-  if (state.isFirstMove) {
+  const hasLockedTilesOnBoard = board.some(
+    row => Array.isArray(row) && row.some(cell => cell && cell.locked)
+  );
+  if (!hasLockedTilesOnBoard && state.isFirstMove) {
     if (!placedSet.has("7,7")) {
       return { valid: false, error: "La prima parola deve passare per la stella centrale (★)." };
     }
@@ -1898,7 +1904,7 @@ function ingestDictionaryText(text, sourceLabel) {
   updateScorePreview();
 }
 
-fetch("./dizionario_it.txt")
+fetch(new URL("./dizionario_it.txt", document.baseURI).toString(), { cache: "no-store" })
   .then(res => {
     if (!res.ok) throw new Error("File non trovato");
     return res.text();
