@@ -1429,11 +1429,20 @@ function aiPlay() {
 
   let bestMove = null;
   const basePool = AI_WORD_LIST;
-  const wordList = isGod
-    ? Array.from(IT_WORDS).filter(w => w.length >= 2 && w.length <= 8).slice(0, 14000)
-    : isHard
-      ? basePool.slice(0, 7500)
-      : basePool;
+
+  // Pool misto: parole corte mescolate (AI_WORD_LIST) + campione vario dal dizionario completo
+  let wordList = basePool;
+  if (isGod || isHard) {
+    const mixed = basePool.slice();
+    const allWords = Array.from(IT_WORDS);
+    const targetExtra = isGod ? 10000 : 4000;
+    const step = Math.max(1, Math.floor(allWords.length / targetExtra));
+    for (let i = Math.floor(Math.random() * step); i < allWords.length; i += step) {
+      const w = allWords[i];
+      if (w.length >= 2 && w.length <= 8) mixed.push(w);
+    }
+    wordList = mixed;
+  }
 
   const scoreCandidate = (m) => {
     let s = m.res.totalScore;
@@ -1480,7 +1489,11 @@ function aiPlay() {
     return null;
   };
 
-  if (state.isFirstMove) {
+  const hasLockedTiles = state.board.some(
+    row => Array.isArray(row) && row.some(cell => cell && cell.locked)
+  );
+
+  if (!hasLockedTiles && state.isFirstMove) {
     for (const w of wordList) {
       if (!canBuild(w, ai.rack)) continue;
       const startC = 7 - Math.floor(w.length / 2);
@@ -1499,24 +1512,35 @@ function aiPlay() {
         }
       }
     }
-    anchors.sort(() => Math.random() - 0.5);
-    const maxAnchors = isGod ? 80 : isHard ? 40 : isMed ? 18 : 8;
-    for (let i = 0; i < Math.min(anchors.length, maxAnchors); i++) {
+    // Ordina per vicinanza al centro
+    anchors.sort((a, b) => {
+      const da = Math.abs(a.r - 7) + Math.abs(a.c - 7);
+      const db = Math.abs(b.r - 7) + Math.abs(b.c - 7);
+      return da - db;
+    });
+    const maxAnchors = isGod ? Math.min(anchors.length, 200) : isHard ? Math.min(anchors.length, 80) : isMed ? Math.min(anchors.length, 30) : Math.min(anchors.length, 15);
+    const keepSearching = isMed || isHard || isGod;
+
+    for (let i = 0; i < maxAnchors; i++) {
       const anc = anchors[i];
       for (const w of wordList) {
-        const pos = w.indexOf(anc.ch);
+        let pos = w.indexOf(anc.ch);
         if (pos === -1) continue;
         if (!canBuild(w, ai.rack, anc.ch)) continue;
-        for (const [dr, dc] of [[0,1],[1,0]]) {
-          const m = tryPlaceWord(w, anc.r - dr * pos, anc.c - dc * pos, dr, dc);
-          if (m && (!bestMove || ((isMed || isHard || isGod) && scoreCandidate(m) > scoreCandidate(bestMove)))) {
-            bestMove = m;
-            if (diff === "ai_easy") break;
+        while (pos !== -1) {
+          for (const [dr, dc] of [[0,1],[1,0]]) {
+            const m = tryPlaceWord(w, anc.r - dr * pos, anc.c - dc * pos, dr, dc);
+            if (m && (!bestMove || (keepSearching && scoreCandidate(m) > scoreCandidate(bestMove)))) {
+              bestMove = m;
+              if (diff === "ai_easy") break;
+            }
           }
+          if (bestMove && !keepSearching) break;
+          pos = w.indexOf(anc.ch, pos + 1);
         }
-        if (bestMove && !isMed) break;
+        if (bestMove && !keepSearching) break;
       }
-      if (bestMove && !isMed) break;
+      if (bestMove && !keepSearching) break;
     }
   }
 
@@ -1534,6 +1558,21 @@ function aiPlay() {
     drawTiles(ai, RACK_SIZE - ai.rack.length);
     setStatus(`Computer ha giocato ${wordsText} (+${bestMove.res.totalScore} punti)`);
     if (ai.rack.length === 0 && state.bag.length === 0) { endGame(); return; }
+    saveGameState();
+    nextTurn();
+  } else if (state.bag.length >= 7 && ai.rack.length > 0) {
+    // Cambio tessere di emergenza così il Computer non resta bloccato
+    const swapCount = Math.min(3, ai.rack.length);
+    const returned = ai.rack.splice(0, swapCount);
+    drawTiles(ai, swapCount);
+    returned.forEach(t => state.bag.push(t));
+    for (let i = state.bag.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [state.bag[i], state.bag[j]] = [state.bag[j], state.bag[i]];
+    }
+    state.passStreak = 0;
+    state.history.push({ player: ai.name, words: `Cambio (${swapCount})`, points: 0 });
+    setStatus(`Il Computer ha cambiato ${swapCount} tessere.`);
     saveGameState();
     nextTurn();
   } else {
