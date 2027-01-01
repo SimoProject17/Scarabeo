@@ -125,10 +125,10 @@
 
   .game-container {
     width: 100%;
-    max-width: 1100px;
+    max-width: 1180px;
     display: grid;
-    grid-template-columns: 1fr 290px;
-    gap: 14px;
+    grid-template-columns: minmax(0, 1fr) 260px;
+    gap: 10px;
     align-items: start;
   }
 
@@ -138,24 +138,24 @@
 
   .board-wrapper {
     background: var(--wood-dark);
-    padding: 10px;
+    padding: 6px;
     border-radius: 14px;
     box-shadow: 0 12px 30px rgba(0,0,0,0.5), inset 0 0 0 2px #8a5a36;
     display: flex;
     flex-direction: column;
     align-items: center;
+    width: 100%;
   }
 
   .board {
     display: grid;
     grid-template-columns: repeat(15, 1fr);
     grid-template-rows: repeat(15, 1fr);
-    gap: 2px;
-    width: 100%;
-    max-width: 580px;
+    gap: 1.5px;
+    width: min(100%, 72vh, 760px);
     aspect-ratio: 1 / 1;
     background: var(--felt-dark);
-    padding: 4px;
+    padding: 3px;
     border-radius: 6px;
   }
 
@@ -214,9 +214,8 @@
   .tile.joker-set { color: #9b2226; }
 
   .rack-area {
-    margin-top: 12px;
-    width: 100%;
-    max-width: 580px;
+    margin-top: 8px;
+    width: min(100%, 72vh, 760px);
     background: linear-gradient(180deg, var(--wood-mid), var(--wood-dark));
     border: 2px solid #8c5c34;
     border-radius: 10px;
@@ -408,6 +407,25 @@
 
   .checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 0.85rem; margin-top: 6px; cursor: pointer; }
   .checkbox-row input { width: auto; }
+
+  @media (max-width: 900px) {
+    body { padding: 4px; }
+    header { padding: 6px 8px; margin-bottom: 6px; }
+    .board-wrapper { padding: 4px; border-radius: 10px; }
+    .board {
+      width: calc(100vw - 16px);
+      max-width: none;
+      gap: 1px;
+      padding: 2px;
+    }
+    .rack-area {
+      width: calc(100vw - 16px);
+      max-width: none;
+      padding: 6px;
+      margin-top: 6px;
+    }
+  }
+
 </style>
 </head>
 <body>
@@ -845,36 +863,52 @@ function initGame(mode, playerNames = null) {
   }
 }
 
-const SAVE_GAME_KEY = "scarabeo_saved_game_v1";
+const SAVE_GAME_KEY = "scarabeo_saved_game_v2";
+const SAVE_NAME_KEY = "scarabeo_saved_game_name";
+
+function snapshotStateForSave() {
+  // Include any tiles placed on board during current turn so nothing is lost on close
+  const boardCopy = state.board.map(row => row.map(cell => cell ? { ...cell, locked: true } : null));
+  const playersCopy = state.players.map(p => ({
+    name: p.name,
+    score: p.score,
+    rack: p.rack.map(t => ({ ...t }))
+  }));
+  return {
+    board: boardCopy,
+    bag: state.bag.map(t => ({ ...t })),
+    players: playersCopy,
+    turn: state.turn,
+    mode: state.mode,
+    history: state.history.slice(),
+    passStreak: state.passStreak,
+    gameOver: state.gameOver,
+    isFirstMove: state.isFirstMove
+  };
+}
 
 function saveGameState() {
-  if (state.mode.startsWith("online_")) return;
+  if (state.mode.startsWith("online_") || state.gameOver) return;
   try {
-    const payload = {
-      savedAt: Date.now(),
-      state: {
-        board: state.board,
-        bag: state.bag,
-        players: state.players,
-        turn: state.turn,
-        mode: state.mode,
-        history: state.history,
-        passStreak: state.passStreak,
-        gameOver: state.gameOver,
-        isFirstMove: state.isFirstMove
-      }
-    };
-    localStorage.setItem(SAVE_GAME_KEY, JSON.stringify(payload));
+    const payload = JSON.stringify({ savedAt: Date.now(), state: snapshotStateForSave() });
+    localStorage.setItem(SAVE_GAME_KEY, payload);
+    try { window.name = SAVE_NAME_KEY + ":" + payload; } catch (e) {}
   } catch (e) {}
 }
 
 function clearSavedGame() {
   try { localStorage.removeItem(SAVE_GAME_KEY); } catch (e) {}
+  try {
+    if (window.name && window.name.startsWith(SAVE_NAME_KEY + ":")) window.name = "";
+  } catch (e) {}
 }
 
 function loadSavedGame() {
   try {
-    const raw = localStorage.getItem(SAVE_GAME_KEY);
+    let raw = localStorage.getItem(SAVE_GAME_KEY);
+    if (!raw && window.name && window.name.startsWith(SAVE_NAME_KEY + ":")) {
+      raw = window.name.slice((SAVE_NAME_KEY + ":").length);
+    }
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || !parsed.state || parsed.state.gameOver) return null;
@@ -885,7 +919,7 @@ function loadSavedGame() {
   }
 }
 
-function resumeSavedGame(saved) {
+function resumeSavedGame(saved, triggerAiIfNeeded = true) {
   const s = saved.state;
   state.board = s.board;
   state.bag = s.bag;
@@ -901,7 +935,7 @@ function resumeSavedGame(saved) {
 
   renderAll();
   setStatus(`Partita ripresa! Tocca a ${state.players[state.turn].name}.`);
-  if (state.mode.startsWith("ai_") && state.turn === 1) {
+  if (triggerAiIfNeeded && state.mode.startsWith("ai_") && state.turn === 1) {
     setTimeout(aiPlay, 700);
   }
 }
@@ -1117,6 +1151,7 @@ function placeTileFromRack(rackIdx, r, c) {
     state.board[r][c] = placed;
     state.placedThisTurn.push({ r, c, tile: placed });
     state.selectedRackIdx = null;
+    saveGameState();
     renderAll();
   };
 
@@ -1768,6 +1803,9 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("beforeunload", () => {
   if (!state.gameOver) saveGameState();
 });
+window.addEventListener("pagehide", () => {
+  if (!state.gameOver) saveGameState();
+});
 
 
 document.getElementById("btnCreateRoom").onclick = () => {
@@ -1877,13 +1915,16 @@ document.getElementById("dictFileInput").addEventListener("change", (e) => {
 pendingSavedGame = loadSavedGame();
 if (pendingSavedGame) {
   const s = pendingSavedGame.state;
+  const badgeBoot = {
+    ai_easy: "vs AI (Facile)", ai_med: "vs AI (Medio)",
+    ai_hard: "vs AI (Difficile)", ai_god: "vs AI (Divinità)",
+    local: "Locale"
+  };
   const pSummary = (s.players || []).map(p => `${p.name}: ${p.score} pt`).join(" — ");
   document.getElementById("resumeSummary").textContent =
-    `Hai una partita in sospeso (${badgeMap[s.mode] || s.mode}, ${pSummary}). Vuoi riprenderla?`;
+    `Hai una partita in sospeso (${badgeBoot[s.mode] || s.mode}, ${pSummary}). Vuoi riprenderla?`;
   document.getElementById("startModal").classList.remove("open");
-  document.getElementById("resumeModal").classList.add("open");
-  initGame(s.mode || "ai_easy");
-  resumeSavedGame(pendingSavedGame);
+  resumeSavedGame(pendingSavedGame, false);
   document.getElementById("resumeModal").classList.add("open");
 } else {
   initGame("ai_easy");
